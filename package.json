@@ -1,0 +1,9 @@
+{
+  "name": "n8n-content-quality-gate",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node scripts/smoke-test.mjs",
+    "build:workflow": "node scripts/build-workflow.mjs"
+  }
+}

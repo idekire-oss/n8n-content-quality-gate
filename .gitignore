@@ -1,0 +1,17 @@
+.n8n/
+node_modules/
+
+data/processed/*.json
+data/processed/*.jsonl
+data/evidence-latest.json
+
+.env
+.env.*
+*.sqlite
+*.zip
+
+# Local-only helpers (hardcoded instance id / owner login)
+scripts/run-live-test.py
+scripts/collect-evidence.py
+scripts/patch-live-workflow.py
+scripts/sync-workflow-to-live.py
