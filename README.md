@@ -28,8 +28,7 @@ POST /webhook/content-quality-gate
 | `scripts/smoke-test.mjs` | Tests Ollama prompts without n8n |
 | `start.ps1` / `start.sh` | Run n8n with file writes locked to `data/` |
 | `NODES.md` | Every node and why it exists |
-| `PORTFOLIO.md` | Screenshot list for a demo pack |
-| `docs/screenshots/` | Canvas shots for GitHub / proposal |
+| `docs/screenshots/` | Canvas shots |
 
 ## Quick start
 

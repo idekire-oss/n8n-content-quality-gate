@@ -92,7 +92,7 @@ ollama pull gemma2:2b
 ollama pull gemma2:9b
 ```
 
-Change **Config → model** to match `ollama list`. Do not use a 26B model for a client demo unless you have the RAM.
+Change **Config → model** to match `ollama list`. Skip large models unless the machine has the RAM.
 
 ---
 

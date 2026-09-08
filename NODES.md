@@ -23,8 +23,8 @@ Workflow: `Content Quality Gate (n8n + Ollama)`
 | Handle Ollama Error | Code | Maps HTTP/node errors to `local_model_unavailable`. |
 | Respond 502 | Respond to Webhook | Failure is explicit. |
 | Respond Success | Respond to Webhook | Uses Assemble `httpStatus` (200 or 422). |
-| Sticky notes | Notes | Makes the canvas readable in a portfolio screenshot. |
+| Sticky notes | Notes | Explains the webhook contract and error path on the canvas. |
 
 ## Why HTTP Request, not the n8n AI agent node
 
-The job sample must show a raw HTTP integration with a local model. That is the same pattern used to call OpenAI or a private API later: URL, JSON body, timeout, error output, parse, branch.
+The workflow uses HTTP Request nodes against Ollama, not the n8n AI agent node. That keeps the integration explicit: URL, JSON body, timeout, error output, parse, branch. The same shape works for any HTTP model API later.

@@ -10,7 +10,7 @@ data/evidence-latest.json
 *.sqlite
 *.zip
 
-# Local-only helpers (hardcoded instance id / owner login)
+# Local n8n instance helpers (not part of this sample)
 scripts/run-live-test.py
 scripts/collect-evidence.py
 scripts/patch-live-workflow.py
