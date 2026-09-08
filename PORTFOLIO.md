@@ -6,14 +6,17 @@ Do not include email, phone, Skype, Telegram, or a personal URL.
 
 Local n8n + Ollama content quality gate. Webhook intake, JSON payload validation, local llama3.2 validate/correct, disk audit log, and explicit 400/422/502 paths. Import `workflow/content-quality-gate.json`. No cloud API keys.
 
-## Screenshots to take (4 is enough)
+## Screenshots
 
-1. n8n canvas with this workflow fully visible (sticky notes on). Crop out the account menu.
-2. One successful execution: `samples/needs-correction.json` → status `corrected`.
-3. The JSON response body in the Webhook output.
-4. A file in `data/processed/` opened in an editor.
+In [`docs/screenshots/`](docs/screenshots/):
 
-Optional fifth: 400 on `invalid-payload.json` or 502 with Ollama stopped.
+1. [01-canvas.png](docs/screenshots/01-canvas.png) — full canvas, sticky notes on
+2. [02-success.png](docs/screenshots/02-success.png) — successful run
+3. [03-invalid-payload-400.png](docs/screenshots/03-invalid-payload-400.png) — 400 path
+4. [04-model-unavailable-502.png](docs/screenshots/04-model-unavailable-502.png) — 502 path
+5. [05-parse-validation.png](docs/screenshots/05-parse-validation.png) — node executed
+
+Crop the account menu if you re-shoot. Do not commit `data/processed/*.json` or `.n8n/`.
 
 ## What not to show
 
@@ -24,4 +27,4 @@ Optional fifth: 400 on `invalid-payload.json` or 502 with Ollama stopped.
 
 ## What to publish
 
-Clone or zip this folder **without** `.n8n/` and `node_modules/`. Keep `workflow/`, `prompts/`, `samples/`, `INSTALL.md`, `README.md`, `NODES.md`.
+Clone or zip this folder **without** `.n8n/` and `node_modules/`. Keep `workflow/`, `prompts/`, `samples/`, `docs/screenshots/`, `INSTALL.md`, `README.md`, `NODES.md`.

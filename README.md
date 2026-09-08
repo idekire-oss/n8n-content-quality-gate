@@ -29,6 +29,7 @@ POST /webhook/content-quality-gate
 | `start.ps1` / `start.sh` | Run n8n with file writes locked to `data/` |
 | `NODES.md` | Every node and why it exists |
 | `PORTFOLIO.md` | Screenshot list for a demo pack |
+| `docs/screenshots/` | Canvas shots for GitHub / proposal |
 
 ## Quick start
 
@@ -76,6 +77,18 @@ After you toggle the workflow **Active**, use `/webhook/content-quality-gate` in
 | Ollama stopped | `502` `local_model_unavailable` |
 
 Then confirm a new file in `data/processed/`.
+
+## Screenshots
+
+Canvas shots live in [`docs/screenshots/`](docs/screenshots/). Audit JSON stays local (`data/processed/`, not in git).
+
+| File | What it shows |
+|---|---|
+| [01-canvas.png](docs/screenshots/01-canvas.png) | Full workflow, sticky notes on |
+| [02-success.png](docs/screenshots/02-success.png) | Happy path after a successful run |
+| [03-invalid-payload-400.png](docs/screenshots/03-invalid-payload-400.png) | Invalid payload → 400 |
+| [04-model-unavailable-502.png](docs/screenshots/04-model-unavailable-502.png) | Ollama down/timeout → 502 |
+| [05-parse-validation.png](docs/screenshots/05-parse-validation.png) | Node executed after validation |
 
 ## Config
 
