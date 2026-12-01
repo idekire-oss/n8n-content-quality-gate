@@ -37,6 +37,11 @@ try {
     { context },
   );
   assert(refined.tokens_after <= refined.tokens_before, "refine reduces or equals size");
+
+  const tidy = refineText("I want you to make sure to write a summary of onboarding. In your response, list three bullets.");
+  assert(!/[.,]\s*,/.test(tidy.refined), `no stray punctuation: ${tidy.refined}`);
+  assert(/^[A-Z]/.test(tidy.refined), `first letter capitalized: ${tidy.refined}`);
+  assert(!/\s,/.test(tidy.refined), `no space before comma: ${tidy.refined}`);
   const scored = scoreRefined(refined);
   assert(scored.score >= 70, `clarity score ${scored.score}`);
 

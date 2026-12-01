@@ -14,6 +14,22 @@ export function estimateTokens(s) {
   return Math.ceil(String(s || "").length / 4);
 }
 
+/**
+ * Clean punctuation left behind by removed words, then capitalize sentence starts.
+ */
+function tidyPunctuation(text) {
+  let out = text
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/([.!?])\s*[,;:]+/g, "$1")
+    .replace(/^[,.;:\-\s]+/, "")
+    .replace(/([,;:])\s*(?=[,.;:]|$)/g, "")
+    .replace(/,\s*,+/g, ",")
+    .replace(REPEAT_SPACE, " ")
+    .trim();
+  out = out.replace(/(^|[.!?]\s+)([a-z])/g, (_, p, c) => p + c.toUpperCase());
+  return out;
+}
+
 function collapseDuplicates(text, notes) {
   const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
   const deduped = [];
@@ -53,10 +69,11 @@ export function refineText(raw, opts = {}) {
 
     const beforeFiller = text;
     text = text.replace(FILLER, "").replace(HEDGE, "").replace(REPEAT_SPACE, " ").trim();
-    text = text.replace(/^[,.;:\-\s]+/, "").trim();
     if (text !== beforeFiller) notes.push("removed_filler");
 
+    text = tidyPunctuation(text);
     text = collapseDuplicates(text, notes);
+    text = tidyPunctuation(text);
 
     // Prefer shorter output. Context is recorded, not appended, so size does not grow.
     if (!text && original.trim()) {
