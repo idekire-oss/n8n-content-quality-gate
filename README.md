@@ -1,58 +1,75 @@
 # Tersegate
 
-Free, open-source prompt gate: **refine → score → gate → guard → model**.
+**A free helper that checks your AI prompts before they are sent.**
 
-Shortens prompts before they hit an AI model, blocks unsafe content, and logs every run locally. Target savings are **50–60%** tokens — **measured in `npm run eval`**, not promised as marketing until more public proof lands.
+It shortens wordy prompts, checks that they still make sense, blocks unsafe content (like passwords), and only then lets the message go to the AI. You keep working the same way — Tersegate sits quietly in the middle and helps you spend less on AI usage.
 
-Flowcharts: [`docs/product/`](docs/product/) · Product design: [`docs/superpowers/specs/2026-12-01-tersegate-product-design.md`](docs/superpowers/specs/2026-12-01-tersegate-product-design.md)
+We’re aiming for about **half the usual cost** on many prompts. We’re still measuring that carefully, so we won’t promise an exact number until the tests are public and clear.
 
-## Quick start (CLI)
+![Setup](docs/product/tersegate-setup-flow.jpg)
+
+![Every prompt](docs/product/tersegate-every-prompt-flow.jpg)
+
+## What it does (in plain words)
+
+1. You type a prompt like you always do.
+2. Tersegate pauses it before it goes out.
+3. It removes repeated or unnecessary wording.
+4. It rates whether the shorter version is still clear.
+5. If a small fix is enough, it fixes that itself (no AI cost).
+6. If a human decision is needed, it asks you to approve or edit.
+7. It checks for passwords, keys, private data, and harmful instructions.
+8. It sends the approved prompt to the AI.
+9. It saves a record on your computer and updates your progress %.
+
+## Who it’s for
+
+- **Solo workers** who use AI all day and want a lower bill  
+- **Small teams** who need a safety net so client secrets don’t leak  
+- **Builders of AI agents** who send many prompts and want less waste  
+- **Leads** who want one simple progress number tied to their goals list  
+
+## Try it (3 steps)
+
+You need [Node.js](https://nodejs.org) installed (version 20 or newer).
 
 ```bash
-npm test
 node bin/tersegate init
 node bin/tersegate status
-node bin/tersegate prompt "Summarize onboarding for new support agents in three bullets." --no-model
 node bin/tersegate prompt "Summarize onboarding for new support agents in three bullets."
 ```
 
-`init` creates `.tersegate/` and a goals file (`ROADMAP.md` by default). The status line shows project %.
+- `init` — one-time setup  
+- `status` — shows how far along your project is (as a %)  
+- `prompt` — runs your text through Tersegate  
 
-## What happens on each prompt
-
-1. Refine (trim fluff, no model tokens)
-2. Score clarity + token delta
-3. Gate — simple fails auto-retry; hard cases ask you to edit
-4. Guard — secrets / injection / unsafe patterns
-5. Send refined prompt through the hard-wall ADK kernel to the model stub/hook
-6. Log to the local workspace DB and refresh status %
-
-## Kernel (n8n + local server)
-
-The policy engine under `gate/` + `adk/` still powers HTTP/n8n:
+To practice **without** sending anything to an AI model:
 
 ```bash
-npm run gate-server
-./start.sh   # n8n on :5678, import workflow/secure-prompt-gate.json
+node bin/tersegate prompt "Draft a short thank-you note." --no-model
 ```
 
-See `INSTALL.md` and `NODES.md` for HMAC/Bearer, bot-mute, and webhook details.
+## How you see progress
 
-## Evals
+After setup, Tersegate shows a single status line with your project progress, for example:
 
-```bash
-npm run eval
+```text
+tersegate  25%  (1/4 · ROADMAP.md)
 ```
 
-Reports measured reduction vs a naive multi-turn baseline. Do not treat the target band as a guarantee until you are satisfied with those numbers.
+That number comes from your own goals list (`ROADMAP.md`, a goals file, or GitHub issues). No separate tracker to maintain.
 
-## Layout
+## Privacy
 
-| Path | Role |
-|---|---|
-| `bin/tersegate` | CLI |
-| `tersegate/` | CLI pipeline, goals, workspace DB |
-| `gate/` | Auth, WAF, PRE/POST, supervisor |
-| `adk/` | Prompt sandbox hard wall + worker |
-| `evals/` | Token-reduction fixtures |
-| `workflow/` | Optional n8n orchestration |
+Checks and logs stay on **your computer**. The goal is that passwords, keys, and private data do not leave by mistake.
+
+## For developers (optional)
+
+Advanced install, automation (n8n), and security details live in [`INSTALL.md`](INSTALL.md).  
+Product design notes: [`docs/superpowers/specs/2026-12-01-tersegate-product-design.md`](docs/superpowers/specs/2026-12-01-tersegate-product-design.md).
+
+## Honest limits
+
+- The “rating” step can use a little cost of its own; real savings = what we cut minus that.  
+- Auto-fixes only handle simple problems. Anything tricky asks you.  
+- We won’t publish a hard savings promise until more open tests say we’re ready.  

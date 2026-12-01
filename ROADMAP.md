@@ -1,6 +1,6 @@
 # Roadmap
 
-- [x] Install and init Tersegate
-- [ ] CLI refine → score → gate → guard
-- [ ] Prove 50–60% savings with published evals
-- [ ] Status panel in browser
+- [x] Install and set up Tersegate
+- [ ] Everyday prompt check (shorten → score → protect → send)
+- [ ] Prove real savings with clear public tests
+- [ ] Simple progress page in the browser

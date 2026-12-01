@@ -1,26 +1,54 @@
 # Install Tersegate
 
-Local only. No Ollama judge. No paid LLM-as-judge APIs.
+This page has two parts:
 
-## Requirements
+1. **Simple start** — for everyone  
+2. **Extra options** — for people connecting automation tools  
 
-- Node.js 20+
-- Optional: n8n via `npx` for webhook orchestration
+---
+
+## 1. Simple start
+
+### What you need
+
+- A computer with [Node.js 20+](https://nodejs.org) installed  
+- This Tersegate folder on your machine  
+
+Check Node:
 
 ```bash
 node -v
 ```
 
-## CLI setup
+### Set up once
 
 ```bash
-npm test
 node bin/tersegate init
+```
+
+You should see a short “you’re set up” style message and a progress line.
+
+### Everyday use
+
+See progress:
+
+```bash
 node bin/tersegate status
+```
+
+Check a prompt (practice mode — does not call an AI model):
+
+```bash
 node bin/tersegate prompt "Draft a short status update for the launch." --no-model
 ```
 
-Goals source options:
+Check a prompt and allow the local model hook:
+
+```bash
+node bin/tersegate prompt "Draft a short status update for the launch."
+```
+
+### Choose how progress is measured (optional)
 
 ```bash
 node bin/tersegate init --goals ROADMAP.md
@@ -28,15 +56,22 @@ node bin/tersegate init --goals goals.yaml
 node bin/tersegate init --goals github
 ```
 
-## Kernel / n8n setup
+---
+
+## 2. Extra options (technical)
+
+Use this section only if you want the local HTTP engine or n8n automation.
+
+### Tests and checks
 
 ```bash
+npm test
 npm run smoke
 npm run eval
 npm run build:workflow
 ```
 
-## Run gate engine
+### Local gate engine
 
 ```bash
 export GATE_AUTH_TOKEN=dev-test-token
@@ -44,9 +79,9 @@ export GATE_OUTPUT_DIR="$(pwd)/data/processed"
 npm run gate-server
 ```
 
-Health: `curl -s http://127.0.0.1:8787/health`
+Health check: `curl -s http://127.0.0.1:8787/health`
 
-## Run n8n
+### n8n
 
 ```bash
 chmod +x start.sh
@@ -55,54 +90,27 @@ chmod +x start.sh
 
 Windows: `.\start.ps1`
 
-Open http://localhost:5678 → create a local owner account → **Import from File** → `workflow/secure-prompt-gate.json`.
+Open http://localhost:5678 → create a local account → import `workflow/secure-prompt-gate.json`.
 
 Confirm **Config → gateUrl** is `http://127.0.0.1:8787/v1/gate`.
 
-Toggle workflow **Active** for `/webhook/secure-prompt-gate`.
+### Sign-in options for the engine
 
-## Test matrix
-
-| Sample / case | Expected |
-|---|---|
-| `samples/auth-valid.json` + Bearer | `200` `accepted`, score ≥ 85 |
-| `samples/invalid-payload.json` + Bearer | `400` `invalid_payload` |
-| `samples/auth-injection.json` + Bearer | accepted or aborted after neutralize; worker request has no raw injection string |
-| curl UA, no auth | `204` empty (mute) |
-| browser UA, no auth | `401` |
-
-## Env
-
-| Var | Default | Meaning |
+| Setting | Default | Meaning |
 |---|---|---|
-| `GATE_AUTH_TOKEN` | `dev-test-token` | Shared secret (Bearer and/or HMAC) |
-| `GATE_AUTH_MODE` | `either` | `bearer` \| `hmac` \| `either` |
-| `GATE_PORT` | `8787` | Gate engine port |
-| `GATE_OUTPUT_DIR` | `data/processed` | Audit directory |
-| `GATE_SCORE_THRESHOLD` | `85` | Accept floor |
-| `GATE_MAX_ATTEMPTS` | `2` | Supervisor retry cap |
-| `GATE_WORKER_URL` | _(empty = stub)_ | Optional allowlisted worker HTTP URL |
-| `GATE_WORKER_ALLOWLIST` | `127.0.0.1,localhost,::1` | Comma-separated worker host allowlist |
+| `GATE_AUTH_TOKEN` | `dev-test-token` | Shared secret (demo only — change in real use) |
+| `GATE_AUTH_MODE` | `either` | `bearer`, `hmac`, or `either` |
+| `GATE_PORT` | `8787` | Engine port |
+| `GATE_OUTPUT_DIR` | `data/processed` | Where run records are saved |
+| `GATE_SCORE_THRESHOLD` | `85` | Accept threshold after model checks |
+| `GATE_MAX_ATTEMPTS` | `2` | How many repair tries |
+| `GATE_WORKER_URL` | _(empty)_ | Optional model worker URL |
+| `GATE_WORKER_ALLOWLIST` | loopback only | Allowed worker hosts |
 
-## HMAC auth (recommended)
+HMAC (recommended for shared setups) signs the raw JSON body. Examples are in the repo history / ask the maintainer if you need a copy-paste snippet for your shell.
 
-Sign the raw JSON body with HMAC-SHA256 over `${unix_ts}.${rawBody}`:
+Bearer still works for local demos: `Authorization: Bearer …`.
 
-```bash
-BODY='{"text":"Please summarize the onboarding checklist for new support agents.","channel":"support","source":"intake"}'
-TS=$(date +%s)
-SIG=$(GATE_AUTH_TOKEN=dev-test-token BODY="$BODY" TS="$TS" node --input-type=module -e \
-  "import {signRequest} from './gate/auth.mjs'; console.log(signRequest({secret:process.env.GATE_AUTH_TOKEN, timestamp:process.env.TS, rawBody:process.env.BODY}));")
+### Stop
 
-curl -s -X POST http://127.0.0.1:8787/v1/gate \
-  -H "Content-Type: application/json" \
-  -H "X-Gate-Timestamp: $TS" \
-  -H "X-Gate-Signature: $SIG" \
-  --data-binary "$BODY"
-```
-
-Bearer remains supported for local demos (`Authorization: Bearer …`). Prefer `GATE_AUTH_MODE=hmac` in shared environments.
-
-## Stop
-
-Ctrl+C in gate-server and n8n terminals.
+Press Ctrl+C in the terminal(s) running the engine or n8n.

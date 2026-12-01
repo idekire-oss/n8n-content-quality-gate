@@ -7,13 +7,21 @@ import { ensureGoalsFile, computeProgress, formatStatusLine } from "./goals.mjs"
 import { runTersegatePrompt } from "./pipeline.mjs";
 
 function usage() {
-  console.log(`Tersegate — check prompts before they hit the model
+  console.log(`Tersegate — checks your AI prompts before they are sent
 
-Usage:
+Commands:
   tersegate init [--goals ROADMAP.md|goals.yaml|github]
+      One-time setup. Creates your local folder and progress list.
+
   tersegate status
+      Shows your project progress as a percentage.
+
   tersegate prompt "<text>" [--channel web|support|product] [--no-model]
+      Shortens, checks, and guards your prompt.
+      Add --no-model to practice without calling an AI.
+
   tersegate help
+      Shows this message.
 `);
 }
 
@@ -33,15 +41,15 @@ async function cmdInit(root, args) {
     createdAt: new Date().toISOString(),
   });
   const progress = computeProgress(root, cfg);
-  console.log("Harness ready.");
-  console.log(`Goals: ${goalsPath}`);
+  console.log("You're set up.");
+  console.log(`Progress list: ${goalsPath}`);
   console.log(formatStatusLine(progress));
 }
 
 function cmdStatus(root) {
   const cfg = readConfig(root);
   if (!cfg) {
-    console.error("Not initialized. Run: tersegate init");
+    console.error("Not set up yet. Run: tersegate init");
     process.exitCode = 1;
     return;
   }
@@ -51,7 +59,7 @@ function cmdStatus(root) {
 async function cmdPrompt(root, args) {
   const cfg = readConfig(root);
   if (!cfg) {
-    console.error("Not initialized. Run: tersegate init");
+    console.error("Not set up yet. Run: tersegate init");
     process.exitCode = 1;
     return;
   }
@@ -87,10 +95,12 @@ async function cmdPrompt(root, args) {
     sendToModel: !noModel,
     interactive: Boolean(process.stdin.isTTY),
     onNeedsJudgment: async ({ prompt, score }) => {
-      console.log(`\nNeeds judgment (score ${score.score}). Current refined prompt:\n`);
+      console.log(`\nThis needs your decision (clarity score ${score.score}).\nShortened prompt:\n`);
       console.log(prompt);
       const rl = createInterface({ input, output });
-      const edited = await rl.question("\nEdit (or Enter to keep / type 'abort'): ");
+      const edited = await rl.question(
+        "\nPress Enter to keep it, type a new version, or type 'abort': ",
+      );
       rl.close();
       if (edited.trim().toLowerCase() === "abort") return prompt;
       return edited.trim() || prompt;
@@ -98,11 +108,14 @@ async function cmdPrompt(root, args) {
   });
 
   console.log(result.statusLine);
-  console.log(`status=${result.status} runId=${result.runId} clarity=${result.score.score} tokens ${result.score.tokens_before}→${result.score.tokens_after} (−${result.score.reduction_pct}%)`);
-  if (result.refined) console.log(`refined: ${result.refined}`);
+  const saved = result.score.reduction_pct;
+  console.log(
+    `Result: ${result.status} · clarity ${result.score.score}/100 · size ${result.score.tokens_before}→${result.score.tokens_after} (${saved}% smaller)`,
+  );
+  if (result.refined) console.log(`Ready text: ${result.refined}`);
   if (result.message) console.log(result.message);
-  if (result.errors) console.log(`guard: ${result.errors.join("; ")}`);
-  if (result.worker?.output) console.log(`model: ${result.worker.output}`);
+  if (result.errors) console.log(`Blocked: ${result.errors.join("; ")}`);
+  if (result.worker?.output) console.log(`AI reply: ${result.worker.output}`);
 }
 
 async function main(argv) {
