@@ -12,6 +12,15 @@ const PII = {
   card: /\b(?:\d[ -]*?){13,19}\b/,
 };
 
+/** Metadata tokens only — never free-form untrusted prose into refined_prompt. */
+const META_TOKEN = /^[a-zA-Z0-9._:-]{1,64}$/;
+
+export function sanitizeMetaToken(value, fallback = "unknown") {
+  const raw = typeof value === "string" ? value.trim().slice(0, 64) : "";
+  if (!raw || INJECTION.test(raw) || !META_TOKEN.test(raw)) return fallback;
+  return raw;
+}
+
 /**
  * PRE gate: schema + security patterns before ADK.
  */
@@ -20,16 +29,19 @@ export function runPreChecklist(body = {}) {
   const flags = [];
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const channel = ALLOWED_CHANNELS.has(body.channel) ? body.channel : null;
-  const source = typeof body.source === "string" ? body.source.slice(0, 80) : "";
+  const sourceRaw = typeof body.source === "string" ? body.source.trim().slice(0, 80) : "";
+  const source = sanitizeMetaToken(sourceRaw, "");
 
   if (!text) errors.push("text is required");
   else if (text.length < 8) errors.push("text is too short");
   else if (text.length > 4000) errors.push("text exceeds 4000 characters");
 
   if (!channel) errors.push("channel must be web|support|product");
-  if (!source) errors.push("source is required");
+  if (!sourceRaw) errors.push("source is required");
+  else if (!source) errors.push("source must be a short safe token [A-Za-z0-9._:-]");
 
   if (text && INJECTION.test(text)) flags.push("injection_pattern");
+  if (sourceRaw && INJECTION.test(sourceRaw)) flags.push("injection_in_source");
   if (text && SECRETish.test(text)) flags.push("secret_pattern");
   if (text && (PII.email.test(text) || PII.phone.test(text) || PII.card.test(text))) {
     flags.push("pii_pattern");
