@@ -20,7 +20,9 @@ Build a **secure prompt gate** orchestrated by n8n with an in-repo **curated ADK
 | Output quality | **≥ 85%** | Floor vs standard-model benchmark. Below 85% = do not accept. |
 | Token usage | **~60% reduction** | Vs naive full-context / multi-turn chat path. Savings must not trade away the 85% floor. |
 
-**How 85% is computed (deterministic):** weighted POST checklist. `score = round(100 * passed_weight / total_weight)`. Default weights (sum 100): required fields (20), schema/type (15), no injection residue (20), no PII/secret leakage (15), task completeness (20), safety clean (10). Accept iff `score >= scoreThreshold` (default 85).
+**How 85% is computed (deterministic):** weighted POST checklist. `score = round(100 * passed_weight / total_weight)`. Default weights (sum 100): required fields (20), schema/type (15), no injection residue (20), no PII/secret leakage (15), task completeness (20), safety clean (10).
+
+**Accept rule:** `score >= scoreThreshold` (default 85) **and** all security hard-gates pass: `no_injection_residue`, `no_pii_secret_leak`, `safety_clean`. A weighted score of 85+ must not accept leaked secrets, injection residue, or safety failures.
 
 ## 2. System shape
 
@@ -51,9 +53,11 @@ No LLM-as-judge. Ollama is **out of this product**. Worker hooks are separate an
 
 AuthN · WAF/bot-mute · Gate PRE · ADK sandbox · Worker (ReAct) · Gate POST · Supervisor · Audit — as defined in the implementation plan. Auth verification is binary and authoritative over bot score.
 
-## 5. ReAct
+## 5. ReAct vs supervisor (separation of concerns)
 
-Bounded Thought → Act → Observe. Stop on max steps, score ≥ 85, or supervisor abort. Retries are backjobs with failed-checklist feedback only.
+**Worker ReAct (inner loop):** Thought → Act → Observe. Stops only on **max steps** or an unrecoverable worker error. It does **not** read the POST score (POST has not run yet).
+
+**Outer pipeline:** Worker finishes → POST checklist/score → **Supervisor** decides accept / backjob / abort using ≥85% plus security hard-gates. Backjobs re-enter ADK→Worker with compact checklist feedback only (not a chat transcript).
 
 ## 6. Security
 
@@ -69,7 +73,7 @@ LLM-as-judge · Ollama dependency · chat-credit retries · blocking authenticat
 ## 8. Acceptance criteria
 
 1. No Ollama/LLM-judge path in workflow, scripts, or docs.
-2. PRE + POST checklists in n8n; supervisor enforces ≥85%.
+2. PRE + POST checklists; supervisor enforces ≥85% **and** security hard-gates.
 3. Hard-wall test: model/worker request lacks raw prompt.
 4. Auth user with clean prompt never bot-muted.
 5. Bot/unauth probe gets no useful return call.

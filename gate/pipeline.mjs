@@ -112,6 +112,7 @@ export function runPipeline({
       maxAttempts,
       scoreThreshold,
       failed: post.failed,
+      checks: post.checks,
       tokenEstimate: tokens,
     });
     lastDecision = decision;

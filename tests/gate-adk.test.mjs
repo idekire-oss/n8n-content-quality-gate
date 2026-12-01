@@ -41,10 +41,32 @@ const post = runPostChecklist({
 });
 assert(typeof post.score === "number", "score number");
 
-const accept = supervise({ score: 90, attempts: 1, failed: [] });
+const accept = supervise({ score: 90, attempts: 1, failed: [], checks: {} });
 assert(accept.decision === "accept", "accept >=85");
-const backjob = supervise({ score: 50, attempts: 1, maxAttempts: 2, failed: ["task_completeness"] });
+const backjob = supervise({
+  score: 50,
+  attempts: 1,
+  maxAttempts: 2,
+  failed: ["task_completeness"],
+});
 assert(backjob.decision === "backjob", "backjob below 85");
 assert(backjob.backjob.feedback.includes("task_completeness"), "feedback list");
+
+const securityBlock = supervise({
+  score: 90,
+  attempts: 1,
+  maxAttempts: 2,
+  failed: [],
+  checks: {
+    no_injection_residue: true,
+    no_pii_secret_leak: false,
+    safety_clean: true,
+  },
+});
+assert(securityBlock.decision === "backjob", "security hard-gate blocks accept at 90");
+assert(
+  securityBlock.backjob.feedback.includes("no_pii_secret_leak"),
+  "security miss in feedback",
+);
 
 console.log("UNIT TESTS PASSED");

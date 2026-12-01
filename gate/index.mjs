@@ -3,4 +3,4 @@ export { evaluateWaf } from "./waf.mjs";
 export { runPreChecklist } from "./pre-checklist.mjs";
 export { runPostChecklist } from "./post-checklist.mjs";
 export { scoreChecklist, DEFAULT_WEIGHTS } from "./score.mjs";
-export { supervise } from "./supervisor.mjs";
+export { supervise, SECURITY_HARD_GATES } from "./supervisor.mjs";
