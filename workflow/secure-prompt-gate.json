@@ -1,0 +1,321 @@
+{
+  "name": "Secure Prompt Gate (n8n + curated ADK)",
+  "nodes": [
+    {
+      "id": "sticky-start",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        40
+      ],
+      "parameters": {
+        "content": "## Secure Prompt Gate\nn8n orchestrates PRE/POST checklists, supervision, WAF/bot-mute.\nCurated ADK applies prompt-sandbox hard wall.\n\nPOST `/webhook/secure-prompt-gate`\nRequires `Authorization: Bearer <token>`.\nGate engine: `http://127.0.0.1:8787/v1/gate`\n\nBot probes → silent 204. Auth users are never muted on UA alone.",
+        "height": 300,
+        "width": 360,
+        "color": 5
+      }
+    },
+    {
+      "id": "webhook-in",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        120,
+        280
+      ],
+      "webhookId": "secure-prompt-gate",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "secure-prompt-gate",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "config",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-gate",
+              "name": "gateUrl",
+              "value": "http://127.0.0.1:8787/v1/gate",
+              "type": "string"
+            },
+            {
+              "id": "cfg-out",
+              "name": "outputDir",
+              "value": "./data/processed",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "prepare",
+      "name": "Prepare Gate Call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\nconst headers = item.headers || {};\nconst authHeader = headers.authorization || headers.Authorization || '';\nreturn [{\n  json: {\n    gateBody: body,\n    authHeader,\n    gateUrl: $('Config').first().json.gateUrl,\n  },\n}];"
+      }
+    },
+    {
+      "id": "call-gate",
+      "name": "Call Secure Gate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        280
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.gateUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $json.authHeader }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-secure-prompt-gate/1"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.gateBody) }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "normalize",
+      "name": "Normalize Gate Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst statusCode = Number(item.statusCode || item.status || 500);\nlet body = item.body;\nif (typeof body === 'string') {\n  try { body = JSON.parse(body); } catch { body = { status: 'error', error: 'invalid_upstream' }; }\n}\nif (statusCode === 204 || body === undefined || body === null || body === '') {\n  return [{ json: { mute: true, httpStatus: 204, response: null } }];\n}\nreturn [{ json: { mute: false, httpStatus: statusCode, response: body } }];"
+      }
+    },
+    {
+      "id": "if-mute",
+      "name": "Bot Mute?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1220,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-mute",
+              "leftValue": "={{ $json.mute }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "respond-mute",
+      "name": "Respond Mute",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        120
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "",
+        "options": {
+          "responseCode": 204
+        }
+      }
+    },
+    {
+      "id": "respond-out",
+      "name": "Respond Gate Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response === null ? '{}' : JSON.stringify($json.response) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}"
+        }
+      }
+    },
+    {
+      "id": "gate-error",
+      "name": "Handle Gate Transport Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        480
+      ],
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    mute: false,\n    httpStatus: 502,\n    response: { status: 'error', error: 'gate_unavailable' },\n  },\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Prepare Gate Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Gate Call": {
+      "main": [
+        [
+          {
+            "node": "Call Secure Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Secure Gate": {
+      "main": [
+        [
+          {
+            "node": "Normalize Gate Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Gate Transport Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Gate Response": {
+      "main": [
+        [
+          {
+            "node": "Bot Mute?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Gate Transport Error": {
+      "main": [
+        [
+          {
+            "node": "Respond Gate Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bot Mute?": {
+      "main": [
+        [
+          {
+            "node": "Respond Mute",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Gate Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

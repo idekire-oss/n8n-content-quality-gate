@@ -1,9 +1,11 @@
 {
-  "name": "n8n-content-quality-gate",
+  "name": "n8n-secure-prompt-gate",
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node tests/gate-adk.test.mjs",
     "smoke": "node scripts/smoke-test.mjs",
-    "build:workflow": "node scripts/build-workflow.mjs"
+    "build:workflow": "node scripts/build-workflow.mjs",
+    "gate-server": "node scripts/gate-server.mjs"
   }
 }

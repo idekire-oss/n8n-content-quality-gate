@@ -1,117 +1,69 @@
-# Install n8n + Ollama
+# Install Secure Prompt Gate
 
-Local only. No paid APIs. No Docker required.
+Local only. No Ollama. No paid LLM judge APIs.
 
-## 0. Check what you already have
+## Requirements
+
+- Node.js 20+
+- n8n via `npx` (no global install required)
 
 ```bash
 node -v
-ollama -v
 ```
 
-Need:
+## Setup
 
-- Node.js 20+ (22 or 24 is fine)
-- Ollama
-- n8n via `npx` (no global install)
-
-Tested with Node 22+ and Ollama 0.32+ with `llama3.2`.
-
----
-
-## Windows
-
-1. Install Node LTS from https://nodejs.org
-2. Install Ollama from https://ollama.com/download
-3. Open PowerShell:
-
-```powershell
-ollama pull llama3.2
-ollama list
-```
-
-4. From this folder:
-
-```powershell
+```bash
+npm test
 npm run smoke
-.\start.ps1
+npm run build:workflow
 ```
 
-5. Browser: http://localhost:5678  
-   First run: create a local owner account. Do not use a real email in public screenshots.
-
-6. In n8n: **⋯ → Import from File** → `workflow/content-quality-gate.json`  
-   Open **Config** and set `outputDir` to the absolute path of `data/processed`  
-   Open **Webhook** → copy the test URL  
-   Toggle the workflow **Active** for the production webhook URL
-
----
-
-## macOS
+## Run gate engine
 
 ```bash
-brew install node
-brew install ollama
-ollama pull llama3.2
+export GATE_AUTH_TOKEN=dev-test-token
+export GATE_OUTPUT_DIR="$(pwd)/data/processed"
+npm run gate-server
+```
+
+Health: `curl -s http://127.0.0.1:8787/health`
+
+## Run n8n
+
+```bash
 chmod +x start.sh
-node scripts/smoke-test.mjs
 ./start.sh
 ```
 
-Then import `workflow/content-quality-gate.json` as on Windows.
+Windows: `.\start.ps1`
 
----
+Open http://localhost:5678 → create a local owner account → **Import from File** → `workflow/secure-prompt-gate.json`.
 
-## Linux (Debian/Ubuntu)
+Confirm **Config → gateUrl** is `http://127.0.0.1:8787/v1/gate`.
 
-```bash
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt-get install -y nodejs
-curl -fsSL https://ollama.com/install.sh | sh
-ollama pull llama3.2
-chmod +x start.sh
-node scripts/smoke-test.mjs
-./start.sh
-```
+Toggle workflow **Active** for `/webhook/secure-prompt-gate`.
 
-If Ollama is a systemd service, skip `ollama serve`. Confirm:
+## Test matrix
 
-```bash
-curl -s http://127.0.0.1:11434/api/tags
-```
+| Sample / case | Expected |
+|---|---|
+| `samples/auth-valid.json` + Bearer | `200` `accepted`, score ≥ 85 |
+| `samples/invalid-payload.json` + Bearer | `400` `invalid_payload` |
+| `samples/auth-injection.json` + Bearer | accepted or aborted after neutralize; worker request has no raw injection string |
+| curl UA, no auth | `204` empty (mute) |
+| browser UA, no auth | `401` |
 
----
+## Env
 
-## Optional models
-
-Default in the workflow **Config** node is `llama3.2` (small, fast, good for demos).
-
-```bash
-ollama pull llama3.2
-ollama pull gemma2:2b
-ollama pull gemma2:9b
-```
-
-Change **Config → model** to match `ollama list`. Skip large models unless the machine has the RAM.
-
----
-
-## n8n file access (n8n 2.x)
-
-`start.ps1` / `start.sh` set:
-
-```
-N8N_RESTRICT_FILE_ACCESS_TO=<this-folder>/data
-N8N_USER_FOLDER=<this-folder>/.n8n
-N8N_SECURE_COOKIE=false
-N8N_PORT=5678
-```
-
-Audit files write to `data/processed/`. If you start n8n some other way and writes fail, set `N8N_RESTRICT_FILE_ACCESS_TO` to that `data` directory.
-
----
+| Var | Default | Meaning |
+|---|---|---|
+| `GATE_AUTH_TOKEN` | `dev-test-token` | Shared bearer secret |
+| `GATE_PORT` | `8787` | Gate engine port |
+| `GATE_OUTPUT_DIR` | `data/processed` | Audit directory |
+| `GATE_SCORE_THRESHOLD` | `85` | Accept floor |
+| `GATE_MAX_ATTEMPTS` | `2` | Supervisor retry cap |
 
 ## Stop
 
-- n8n: Ctrl+C in the terminal
-- Ollama on Windows: system tray → Quit Ollama, or leave it running
+Ctrl+C in gate-server and n8n terminals.

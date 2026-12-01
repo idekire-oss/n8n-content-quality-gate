@@ -1,0 +1,162 @@
+import { extractBearer, verifyAuth } from "./auth.mjs";
+import { evaluateWaf } from "./waf.mjs";
+import { runPreChecklist } from "./pre-checklist.mjs";
+import { runPostChecklist } from "./post-checklist.mjs";
+import { supervise } from "./supervisor.mjs";
+import { refinePrompt, buildWorkerRequest, assertHardWall } from "../adk/sandbox.mjs";
+import { runReactStub } from "../adk/react-worker-stub.mjs";
+import { randomUUID } from "node:crypto";
+
+/**
+ * Local end-to-end pipeline (same policy as n8n workflow).
+ */
+export function runPipeline({
+  body = {},
+  headers = {},
+  expectedToken,
+  maxAttempts = 2,
+  scoreThreshold = 85,
+  bodyBytes,
+}) {
+  const runId = randomUUID();
+  const receivedAt = new Date().toISOString();
+  const token = extractBearer(headers, body.auth);
+  const auth = verifyAuth({ token, expectedToken });
+
+  const waf = evaluateWaf({
+    authenticated: auth.authenticated,
+    headers,
+    bodyBytes: bodyBytes ?? Buffer.byteLength(JSON.stringify(body)),
+  });
+
+  if (waf.mute) {
+    return {
+      runId,
+      mute: true,
+      httpStatus: 204,
+      response: null,
+      audit: { runId, receivedAt, mute: true, reasons: waf.reasons },
+    };
+  }
+
+  if (!auth.authenticated) {
+    return {
+      runId,
+      mute: false,
+      httpStatus: 401,
+      response: { status: "error", error: auth.reason, runId },
+      audit: { runId, receivedAt, auth },
+    };
+  }
+
+  if (!waf.allow) {
+    return {
+      runId,
+      mute: false,
+      httpStatus: 429,
+      response: { status: "error", error: "blocked", detail: waf.reasons.join(","), runId },
+      audit: { runId, receivedAt, auth, waf },
+    };
+  }
+
+  const pre = runPreChecklist(body);
+  if (!pre.ok) {
+    return {
+      runId,
+      mute: false,
+      httpStatus: 400,
+      response: {
+        status: "error",
+        error: "invalid_payload",
+        detail: pre.errors.join("; "),
+        runId,
+      },
+      audit: { runId, receivedAt, auth, pre },
+    };
+  }
+
+  let attempts = 0;
+  let feedback = [];
+  let lastPost = null;
+  let lastDecision = null;
+  let lastWorker = null;
+  let lastRefined = null;
+  let tokens = 0;
+
+  while (attempts < maxAttempts) {
+    attempts += 1;
+    const refined = refinePrompt({
+      text: pre.text,
+      channel: pre.channel,
+      source: pre.source,
+      feedback,
+    });
+    lastRefined = refined;
+    const workerReq = buildWorkerRequest({ refined });
+    assertHardWall(workerReq, pre.text);
+
+    const worker = runReactStub(workerReq);
+    lastWorker = worker;
+    tokens += worker.token_estimate || 0;
+
+    const post = runPostChecklist({
+      refinedPrompt: refined.refined_prompt,
+      workerResult: worker,
+      preFlags: pre.flags,
+    });
+    lastPost = post;
+
+    const decision = supervise({
+      score: post.score,
+      attempts,
+      maxAttempts,
+      scoreThreshold,
+      failed: post.failed,
+      tokenEstimate: tokens,
+    });
+    lastDecision = decision;
+
+    if (decision.decision === "accept") break;
+    if (decision.decision === "backjob") {
+      feedback = decision.backjob.feedback;
+      continue;
+    }
+    break;
+  }
+
+  const accepted = lastDecision?.decision === "accept";
+  const status = accepted ? "accepted" : lastDecision?.decision === "abort" ? "aborted" : "rejected";
+  const httpStatus = accepted ? 200 : 422;
+
+  const response = {
+    status,
+    score: lastPost?.score ?? 0,
+    runId,
+    attempts,
+    result: { output: lastPost?.output || "" },
+    checklist: { passed: lastPost?.passed || [], failed: lastPost?.failed || [] },
+  };
+
+  const audit = {
+    runId,
+    receivedAt,
+    subject: auth.subject,
+    channel: pre.channel,
+    source: pre.source,
+    pre_flags: pre.flags,
+    refined_meta: {
+      raw_hash: lastRefined?.raw_hash,
+      policy_flags: lastRefined?.policy_flags,
+      redactions: lastRefined?.redactions,
+      sandbox: lastRefined?.sandbox,
+    },
+    score: lastPost?.score,
+    attempts,
+    decision: lastDecision?.decision,
+    token_estimate: tokens,
+    worker_status: lastWorker?.status,
+    // raw prompt intentionally omitted from model-bound fields; hash only
+  };
+
+  return { runId, mute: false, httpStatus, response, audit };
+}
