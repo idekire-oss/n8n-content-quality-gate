@@ -63,6 +63,7 @@ export async function invokeWorker(workerRequest, opts = {}) {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify(workerRequest),
+      redirect: "error",
       signal: ctrl.signal,
     });
     if (!res.ok) {

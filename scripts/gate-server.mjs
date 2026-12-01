@@ -28,13 +28,36 @@ if (!LOOPBACK.has(bindHost) && !allowRemote) {
 
 mkdirSync(outputDir, { recursive: true });
 
+const MAX_BODY_BYTES = 64 * 1024;
+const REPLAY_WINDOW_MS = 5 * 60 * 1000;
+const seenSignatures = new Map();
+
+class BodyTooLarge extends Error {}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (c) => chunks.push(c));
+    let size = 0;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new BodyTooLarge("body_too_large"));
+        req.resume();
+        return;
+      }
+      chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
+}
+
+function isReplay(signature, nowMs) {
+  if (!signature) return false;
+  for (const [sig, expiresAt] of seenSignatures) {
+    if (expiresAt <= nowMs) seenSignatures.delete(sig);
+  }
+  return seenSignatures.has(signature);
 }
 
 const server = createServer(async (req, res) => {
@@ -51,6 +74,13 @@ const server = createServer(async (req, res) => {
   }
 
   try {
+    const signature = String(req.headers["x-gate-signature"] || "");
+    if (isReplay(signature, Date.now())) {
+      res.writeHead(401, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "error", error: "replayed_request" }));
+      return;
+    }
+
     const raw = await readBody(req);
     let body = {};
     try {
@@ -83,6 +113,10 @@ const server = createServer(async (req, res) => {
       // continue — client still gets a response
     }
 
+    if (signature && result.audit?.subject) {
+      seenSignatures.set(signature, Date.now() + REPLAY_WINDOW_MS);
+    }
+
     if (result.mute) {
       // No useful return call for bot probes
       res.writeHead(204);
@@ -93,6 +127,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(result.httpStatus, { "content-type": "application/json" });
     res.end(JSON.stringify(result.response));
   } catch (err) {
+    if (err instanceof BodyTooLarge) {
+      res.writeHead(413, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "error", error: "body_too_large" }));
+      return;
+    }
     res.writeHead(500, { "content-type": "application/json" });
     res.end(JSON.stringify({ status: "error", error: "internal" }));
   }
