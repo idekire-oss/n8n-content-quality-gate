@@ -99,51 +99,91 @@ export async function runPipeline({
   let lastWorker = null;
   let lastRefined = null;
   let tokens = 0;
+  const loopErrors = [];
 
   while (attempts < maxAttempts) {
     attempts += 1;
-    const refined = refinePrompt({
-      text: pre.text,
-      channel: pre.channel,
-      source: pre.source,
-      feedback,
-    });
-    lastRefined = refined;
-    const workerReq = buildWorkerRequest({ refined });
-    assertHardWall(workerReq, pre.text);
+    try {
+      const refined = refinePrompt({
+        text: pre.text,
+        channel: pre.channel,
+        source: pre.source,
+        feedback,
+      });
+      lastRefined = refined;
+      const workerReq = buildWorkerRequest({ refined });
+      assertHardWall(workerReq, pre.text);
 
-    const worker = await invokeWorker(workerReq, {
-      workerUrl,
-      allowlist: workerAllowlist,
-      fetchImpl,
-    });
-    lastWorker = worker;
-    tokens += worker.token_estimate || 0;
+      let worker;
+      try {
+        worker = await invokeWorker(workerReq, {
+          workerUrl,
+          allowlist: workerAllowlist,
+          fetchImpl,
+        });
+      } catch (err) {
+        worker = {
+          status: "error",
+          output: "",
+          steps: [{ type: "observe", content: String(err?.message || "worker_error").slice(0, 120) }],
+          token_estimate: 0,
+        };
+        loopErrors.push({ attempt: attempts, stage: "worker", error: worker.steps[0].content });
+      }
+      lastWorker = worker;
+      tokens += worker.token_estimate || 0;
 
-    const post = runPostChecklist({
-      refinedPrompt: refined.refined_prompt,
-      workerResult: worker,
-      preFlags: pre.flags,
-    });
-    lastPost = post;
+      const post = runPostChecklist({
+        refinedPrompt: refined.refined_prompt,
+        workerResult: worker,
+        preFlags: pre.flags,
+      });
+      lastPost = post;
 
-    const decision = supervise({
-      score: post.score,
-      attempts,
-      maxAttempts,
-      scoreThreshold,
-      failed: post.failed,
-      checks: post.checks,
-      tokenEstimate: tokens,
-    });
-    lastDecision = decision;
+      const decision = supervise({
+        score: post.score,
+        attempts,
+        maxAttempts,
+        scoreThreshold,
+        failed: post.failed,
+        checks: post.checks,
+        tokenEstimate: tokens,
+      });
+      lastDecision = decision;
 
-    if (decision.decision === "accept") break;
-    if (decision.decision === "backjob") {
-      feedback = decision.backjob.feedback;
-      continue;
+      if (decision.decision === "accept") break;
+      if (decision.decision === "backjob") {
+        feedback = decision.backjob?.feedback || [];
+        continue;
+      }
+      break;
+    } catch (err) {
+      loopErrors.push({
+        attempt: attempts,
+        stage: "loop",
+        error: String(err?.message || err).slice(0, 160),
+      });
+      lastDecision = {
+        decision: "abort",
+        score: lastPost?.score ?? 0,
+        attempts,
+        backjob: null,
+        reason: "loop_error",
+      };
+      // Retry once more only when attempts remain; otherwise abort.
+      if (attempts >= maxAttempts) break;
+      feedback = [...new Set([...(feedback || []), "loop_error"])];
     }
-    break;
+  }
+
+  if (!lastDecision) {
+    lastDecision = {
+      decision: "abort",
+      score: 0,
+      attempts,
+      backjob: null,
+      reason: loopErrors.length ? "loop_error" : "no_decision",
+    };
   }
 
   const accepted = lastDecision?.decision === "accept";
@@ -178,6 +218,7 @@ export async function runPipeline({
     token_estimate: tokens,
     worker_status: lastWorker?.status,
     worker_mode: workerUrl ? "http" : "stub",
+    loop_errors: loopErrors,
     // raw prompt intentionally omitted from model-bound fields; hash only
   };
 

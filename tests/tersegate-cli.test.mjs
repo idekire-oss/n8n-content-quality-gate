@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ensureWorkspace, writeConfig, readConfig } from "../tersegate/db/workspace.mjs";
 import { ensureGoalsFile, computeProgress } from "../tersegate/goals.mjs";
+import { ingestPrompt } from "../tersegate/ingest.mjs";
+import { readPromptContext } from "../tersegate/context.mjs";
 import { refineText } from "../tersegate/refine.mjs";
 import { scoreRefined } from "../tersegate/score.mjs";
 import { runTersegatePrompt } from "../tersegate/pipeline.mjs";
@@ -21,10 +23,20 @@ try {
   const progress = computeProgress(root, readConfig(root));
   assert(progress.total >= 1, "roadmap goals parsed");
 
+  const empty = ingestPrompt({ text: "   " });
+  assert(!empty.ok && empty.error === "empty_prompt", "empty ingest rejected");
+
+  const ingested = ingestPrompt({ text: "Summarize onboarding today." });
+  assert(ingested.ok, "ingest accepts text");
+
+  const context = readPromptContext(root, { channel: "web", source: "test" });
+  assert(context.ok, "context pack ok");
+
   const refined = refineText(
     "Please be detailed. Please be detailed. Summarize onboarding for support agents today.",
+    { context },
   );
-  assert(refined.tokens_after <= refined.tokens_before, "refine reduces or equals tokens");
+  assert(refined.tokens_after <= refined.tokens_before, "refine reduces or equals size");
   const scored = scoreRefined(refined);
   assert(scored.score >= 70, `clarity score ${scored.score}`);
 
@@ -37,6 +49,7 @@ try {
   });
   assert(["sent", "ready", "rejected_after_model"].includes(result.status), result.status);
   assert(result.statusLine.includes("%"), "status line");
+  assert(Array.isArray(result.phases) && result.phases.length >= 2, "phases recorded");
 
   const blocked = await runTersegatePrompt({
     root,
@@ -44,8 +57,15 @@ try {
     source: "cli",
     sendToModel: false,
   });
-  // May neutralize via refine/ADK path; guard should still accept schema if long enough
   assert(blocked.runId, "blocked path has runId");
+
+  const bad = await runTersegatePrompt({
+    root,
+    text: "",
+    source: "cli",
+    sendToModel: false,
+  });
+  assert(bad.status === "ingest_error", "empty prompt surfaces ingest_error");
 
   console.log("TERSEGATE TESTS PASSED");
 } finally {

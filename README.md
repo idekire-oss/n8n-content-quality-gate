@@ -2,7 +2,7 @@
 
 Checks your text before it is sent.
 
-It shortens long requests, checks that they stay clear, blocks passwords and private data, then sends the cleaned text. Records stay on your computer. A small progress % shows how far your project list has moved.
+It ingests the request, reads local project context, shortens the text, checks clarity, blocks passwords and private data, then sends the cleaned text. Records stay on your computer. A progress % shows how far your project list has moved.
 
 ## Start
 
@@ -22,15 +22,15 @@ node bin/tersegate prompt "Write a short thank-you note." --no-model
 
 ## Steps
 
-1. You enter text.  
-2. Extra words are removed.  
-3. Clarity is scored.  
-4. Simple problems are fixed automatically. Harder ones ask you.  
-5. Unsafe content is blocked.  
-6. The approved text is sent.  
-7. The run is saved and progress updates.  
+1. Ingest the text.  
+2. Read local context.  
+3. Shorten and score.  
+4. Retry simple fixes in a short loop, or ask you when needed.  
+5. Block unsafe content.  
+6. Send the approved text.  
+7. Save the run and update progress.  
 
 ## More
 
-- Short overview: [`docs/product/ABOUT.md`](docs/product/ABOUT.md)  
-- Install details: [`INSTALL.md`](INSTALL.md)  
+- Overview: [`docs/product/ABOUT.md`](docs/product/ABOUT.md)  
+- Install: [`INSTALL.md`](INSTALL.md)  

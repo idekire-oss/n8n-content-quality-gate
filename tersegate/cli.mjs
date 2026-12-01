@@ -99,9 +99,18 @@ async function cmdPrompt(root, args) {
   });
 
   console.log(result.statusLine);
-  const saved = result.score.reduction_pct;
+  if (Array.isArray(result.phases) && result.phases.length) {
+    const summary = result.phases
+      .map((p) => {
+        const mark = p.ok === false ? "!" : p.fallback ? "~" : "ok";
+        return `${p.step}:${mark}`;
+      })
+      .join(" → ");
+    console.log(`Flow: ${summary}`);
+  }
+  const saved = result.score?.reduction_pct ?? 0;
   console.log(
-    `Result: ${result.status} · clarity ${result.score.score}/100 · ${saved}% shorter`,
+    `Result: ${result.status} · clarity ${result.score?.score ?? 0}/100 · ${saved}% shorter`,
   );
   if (result.refined) console.log(`Ready text: ${result.refined}`);
   if (result.message) console.log(result.message);

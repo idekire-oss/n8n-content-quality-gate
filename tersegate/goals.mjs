@@ -37,7 +37,7 @@ export function ensureGoalsFile(root, kind = "ROADMAP.md") {
   } else {
     writeFileSync(
       path,
-      `# Roadmap\n\n- [x] Install and init Tersegate\n- [ ] CLI refine → score → gate → guard\n- [ ] Prove 50–60% savings with published evals\n- [ ] Status panel in browser\n`,
+      `# Roadmap\n\n- [x] First setup\n- [ ] Everyday check before send\n- [ ] Publish measured savings tests\n- [ ] Simple progress page in a browser\n`,
     );
   }
   return path;

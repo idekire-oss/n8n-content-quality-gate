@@ -1,22 +1,20 @@
 /**
- * Deterministic refine: trim fluff without model tokens.
+ * Refine: shorten text while keeping the request clear.
  */
 
+import { contextFocusLine } from "./context.mjs";
+
 const FILLER =
-  /\b(?:please\s+be\s+detailed|as\s+an?\s+ai|in\s+your\s+response|make\s+sure\s+to|I\s+want\s+you\s+to)\b/gi;
+  /\b(?:please\s+be\s+detailed|as\s+an?\s+ai|in\s+your\s+response|make\s+sure\s+to|I\s+want\s+you\s+to|kindly\s+note\s+that|to\s+be\s+honest)\b/gi;
 
 const REPEAT_SPACE = /\s{2,}/g;
+const HEDGE = /\b(?:basically|actually|literally|just|really|very)\b/gi;
 
-export function refineText(raw) {
-  const original = String(raw || "");
-  let text = original.trim();
-  const notes = [];
+export function estimateTokens(s) {
+  return Math.ceil(String(s || "").length / 4);
+}
 
-  const beforeFiller = text;
-  text = text.replace(FILLER, "").replace(REPEAT_SPACE, " ").trim();
-  if (text !== beforeFiller) notes.push("removed_filler");
-
-  // Collapse duplicate consecutive sentences (simple).
+function collapseDuplicates(text, notes) {
   const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
   const deduped = [];
   for (const s of sentences) {
@@ -26,22 +24,74 @@ export function refineText(raw) {
     }
     deduped.push(s);
   }
-  text = deduped.join(" ").trim();
-
-  if (!text && original.trim()) {
-    text = original.trim();
-    notes.push("refine_fallback_original");
-  }
-
-  return {
-    original,
-    refined: text,
-    notes,
-    tokens_before: estimateTokens(original),
-    tokens_after: estimateTokens(text),
-  };
+  return deduped.join(" ").trim();
 }
 
-export function estimateTokens(s) {
-  return Math.ceil(String(s || "").length / 4);
+/**
+ * @param {string} raw
+ * @param {{ context?: object }} [opts]
+ */
+export function refineText(raw, opts = {}) {
+  const original = String(raw || "");
+  const notes = [];
+  const focus = contextFocusLine(opts.context);
+  if (focus) notes.push("context_focus_available");
+
+  try {
+    let text = original.trim();
+    if (!text) {
+      return {
+        original,
+        refined: "",
+        notes: ["empty"],
+        tokens_before: 0,
+        tokens_after: 0,
+        fallback: false,
+        context_focus: focus || "",
+      };
+    }
+
+    const beforeFiller = text;
+    text = text.replace(FILLER, "").replace(HEDGE, "").replace(REPEAT_SPACE, " ").trim();
+    text = text.replace(/^[,.;:\-\s]+/, "").trim();
+    if (text !== beforeFiller) notes.push("removed_filler");
+
+    text = collapseDuplicates(text, notes);
+
+    // Prefer shorter output. Context is recorded, not appended, so size does not grow.
+    if (!text && original.trim()) {
+      text = original.trim();
+      notes.push("refine_fallback_original");
+      return {
+        original,
+        refined: text,
+        notes,
+        tokens_before: estimateTokens(original),
+        tokens_after: estimateTokens(text),
+        fallback: true,
+        context_focus: focus || "",
+      };
+    }
+
+    return {
+      original,
+      refined: text,
+      notes,
+      tokens_before: estimateTokens(original),
+      tokens_after: estimateTokens(text),
+      fallback: false,
+      context_focus: focus || "",
+    };
+  } catch (err) {
+    const text = original.trim();
+    return {
+      original,
+      refined: text,
+      notes: ["refine_error_fallback", String(err?.message || err).slice(0, 80)],
+      tokens_before: estimateTokens(original),
+      tokens_after: estimateTokens(text),
+      fallback: true,
+      context_focus: focus || "",
+    };
+  }
 }
