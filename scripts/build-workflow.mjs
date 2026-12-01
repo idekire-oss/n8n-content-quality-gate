@@ -28,8 +28,8 @@ const workflow = {
       position: [-240, 40],
       parameters: {
         content:
-          "## Tersegate\nChecks text before it is sent.\n\nPOST `/webhook/secure-prompt-gate`\nNeeds a sign-in header.\nLocal server: `http://127.0.0.1:8787/v1/gate`\n\nSigned-in users are not blocked by probe checks alone.",
-        height: 260,
+          "## Tersegate\nChecks text before it is sent.\n\nPOST `/webhook/secure-prompt-gate`\nNeeds a sign-in header.\nLocal server: `http://127.0.0.1:8787/v1/gate`\nUI listens on this computer only.\nSet `GATE_AUTH_TOKEN` in the environment.",
+        height: 280,
         width: 320,
         color: 5,
       },
@@ -39,7 +39,7 @@ const workflow = {
       name: "Webhook",
       type: "n8n-nodes-base.webhook",
       typeVersion: 2,
-      position: [120, 280],
+      position: [40, 280],
       webhookId: "secure-prompt-gate",
       parameters: {
         httpMethod: "POST",
@@ -51,11 +51,96 @@ const workflow = {
       },
     }),
     node({
+      id: "require-auth",
+      name: "Require Sign-In",
+      type: "n8n-nodes-base.code",
+      typeVersion: 2,
+      position: [240, 280],
+      parameters: {
+        jsCode: `const crypto = require('crypto');
+const item = $input.first().json;
+const headers = item.headers || {};
+const authHeader = String(headers.authorization || headers.Authorization || '');
+const gateTimestamp = String(headers['x-gate-timestamp'] || headers['X-Gate-Timestamp'] || '');
+const gateSignature = String(headers['x-gate-signature'] || headers['X-Gate-Signature'] || '');
+const expected = String($env.GATE_AUTH_TOKEN || '');
+
+function timingSafeEqualString(a, b) {
+  const ab = Buffer.from(String(a));
+  const bb = Buffer.from(String(b));
+  if (ab.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ab, bb);
+}
+
+function timingSafeEqualHex(a, b) {
+  try {
+    const ab = Buffer.from(String(a), 'hex');
+    const bb = Buffer.from(String(b), 'hex');
+    if (ab.length === 0 || ab.length !== bb.length) return false;
+    return crypto.timingSafeEqual(ab, bb);
+  } catch {
+    return false;
+  }
+}
+
+function rawBodyFrom(item) {
+  if (typeof item.rawBody === 'string') return item.rawBody;
+  if (item.rawBody && Buffer.isBuffer(item.rawBody)) return item.rawBody.toString('utf8');
+  if (typeof item.body === 'string') return item.body;
+  if (item.body && typeof item.body === 'object') return JSON.stringify(item.body);
+  return '';
+}
+
+let allowed = false;
+if (expected && /^Bearer\\s+/i.test(authHeader)) {
+  const presented = authHeader.replace(/^Bearer\\s+/i, '').trim();
+  allowed = timingSafeEqualString(presented, expected);
+} else if (expected && gateTimestamp && gateSignature && /^\\d{10,13}$/.test(gateTimestamp)) {
+  const tsMs = gateTimestamp.length <= 10 ? Number(gateTimestamp) * 1000 : Number(gateTimestamp);
+  if (Number.isFinite(tsMs) && Math.abs(Date.now() - tsMs) <= 300000) {
+    const expectedSig = crypto
+      .createHmac('sha256', expected)
+      .update(gateTimestamp + '.' + rawBodyFrom(item))
+      .digest('hex');
+    allowed = timingSafeEqualHex(gateSignature, expectedSig);
+  }
+}
+
+if (!allowed) {
+  // Silent close — do not start the check pipeline.
+  return [{ json: { mute: true, httpStatus: 204, response: null, allow: false } }];
+}
+return [{ json: { ...item, allow: true } }];`,
+      },
+    }),
+    node({
+      id: "if-signed-in",
+      name: "Signed In?",
+      type: "n8n-nodes-base.if",
+      typeVersion: 2.2,
+      position: [440, 280],
+      parameters: {
+        conditions: {
+          options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 },
+          conditions: [
+            {
+              id: "cond-allow",
+              leftValue: "={{ $json.allow }}",
+              rightValue: true,
+              operator: { type: "boolean", operation: "true", singleValue: true },
+            },
+          ],
+          combinator: "and",
+        },
+        options: {},
+      },
+    }),
+    node({
       id: "config",
       name: "Config",
       type: "n8n-nodes-base.set",
       typeVersion: 3.4,
-      position: [340, 280],
+      position: [640, 400],
       parameters: {
         assignments: {
           assignments: [
@@ -82,7 +167,7 @@ const workflow = {
       name: "Prepare Gate Call",
       type: "n8n-nodes-base.code",
       typeVersion: 2,
-      position: [560, 280],
+      position: [840, 400],
       parameters: {
         jsCode: `const item = $input.first().json;
 const body = item.body && typeof item.body === 'object' ? item.body : item;
@@ -115,7 +200,7 @@ return [{
       name: "Call Secure Gate",
       type: "n8n-nodes-base.httpRequest",
       typeVersion: 4.2,
-      position: [780, 280],
+      position: [1040, 400],
       onError: "continueErrorOutput",
       parameters: {
         method: "POST",
@@ -145,7 +230,7 @@ return [{
       name: "Normalize Gate Response",
       type: "n8n-nodes-base.code",
       typeVersion: 2,
-      position: [1000, 280],
+      position: [1240, 400],
       parameters: {
         jsCode: `const item = $input.first().json;
 const statusCode = Number(item.statusCode || item.status || 500);
@@ -164,7 +249,7 @@ return [{ json: { mute: false, httpStatus: statusCode, response: body } }];`,
       name: "Bot Mute?",
       type: "n8n-nodes-base.if",
       typeVersion: 2.2,
-      position: [1220, 280],
+      position: [1440, 400],
       parameters: {
         conditions: {
           options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 },
@@ -186,7 +271,7 @@ return [{ json: { mute: false, httpStatus: statusCode, response: body } }];`,
       name: "Respond Mute",
       type: "n8n-nodes-base.respondToWebhook",
       typeVersion: 1.1,
-      position: [1460, 120],
+      position: [640, 120],
       parameters: {
         respondWith: "text",
         responseBody: "",
@@ -198,7 +283,7 @@ return [{ json: { mute: false, httpStatus: statusCode, response: body } }];`,
       name: "Respond Gate Result",
       type: "n8n-nodes-base.respondToWebhook",
       typeVersion: 1.1,
-      position: [1460, 400],
+      position: [1680, 520],
       parameters: {
         respondWith: "json",
         responseBody: "={{ $json.response === null ? '{}' : JSON.stringify($json.response) }}",
@@ -212,7 +297,7 @@ return [{ json: { mute: false, httpStatus: statusCode, response: body } }];`,
       name: "Handle Gate Transport Error",
       type: "n8n-nodes-base.code",
       typeVersion: 2,
-      position: [1000, 480],
+      position: [1240, 560],
       parameters: {
         jsCode: `return [{
   json: {
@@ -225,7 +310,14 @@ return [{ json: { mute: false, httpStatus: statusCode, response: body } }];`,
     }),
   ],
   connections: {
-    Webhook: { main: [[{ node: "Config", type: "main", index: 0 }]] },
+    Webhook: { main: [[{ node: "Require Sign-In", type: "main", index: 0 }]] },
+    "Require Sign-In": { main: [[{ node: "Signed In?", type: "main", index: 0 }]] },
+    "Signed In?": {
+      main: [
+        [{ node: "Config", type: "main", index: 0 }],
+        [{ node: "Respond Mute", type: "main", index: 0 }],
+      ],
+    },
     Config: { main: [[{ node: "Prepare Gate Call", type: "main", index: 0 }]] },
     "Prepare Gate Call": { main: [[{ node: "Call Secure Gate", type: "main", index: 0 }]] },
     "Call Secure Gate": {

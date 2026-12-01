@@ -22,21 +22,21 @@ node bin/tersegate init --goals github
 
 ## Optional local server
 
-For people who connect other tools:
+Set a secret first (required):
 
 ```bash
+export GATE_AUTH_TOKEN='choose-a-long-secret'
 npm test
 npm run gate-server
 ```
 
-Then optional UI runner:
+Optional UI (this computer only):
 
 ```bash
+export GATE_AUTH_TOKEN='choose-a-long-secret'
 ./start.sh
 ```
 
-Import `workflow/secure-prompt-gate.json` if you use that UI. Point it at `http://127.0.0.1:8787/v1/gate`.
-
-Demo secret: set `GATE_AUTH_TOKEN` (default `dev-test-token`). Change it for real use.
+Import `workflow/secure-prompt-gate.json`. The UI and check server listen on `127.0.0.1` only. Requests without a valid sign-in header are closed silently and never start the check.
 
 Stop with Ctrl+C.

@@ -5,6 +5,7 @@ File: `workflow/secure-prompt-gate.json`
 | Step | Role |
 |---|---|
 | Webhook | Receives the request |
+| Require Sign-In | Checks the secret; unsigned requests stop here |
 | Config | Server address |
 | Prepare | Passes auth headers and raw body |
 | Call | Sends request to the local server |

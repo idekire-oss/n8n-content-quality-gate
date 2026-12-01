@@ -7,11 +7,17 @@ import { runPipeline } from "../gate/pipeline.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.env.GATE_PORT || 8787);
-const expectedToken = process.env.GATE_AUTH_TOKEN || "dev-test-token";
+const bindHost = process.env.GATE_BIND || "127.0.0.1";
+const expectedToken = process.env.GATE_AUTH_TOKEN || "";
 const authMode = process.env.GATE_AUTH_MODE || "either";
 const outputDir = process.env.GATE_OUTPUT_DIR || join(root, "data", "processed");
 const scoreThreshold = Number(process.env.GATE_SCORE_THRESHOLD || 85);
 const maxAttempts = Number(process.env.GATE_MAX_ATTEMPTS || 2);
+
+if (!expectedToken.trim()) {
+  console.error("Set GATE_AUTH_TOKEN before starting the local server.");
+  process.exit(1);
+}
 
 mkdirSync(outputDir, { recursive: true });
 
@@ -85,6 +91,6 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, "127.0.0.1", () => {
-  console.log(`secure-prompt-gate listening on http://127.0.0.1:${port}`);
+server.listen(port, bindHost, () => {
+  console.log(`tersegate listening on http://${bindHost}:${port}`);
 });

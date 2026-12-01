@@ -3,22 +3,29 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
+if [[ -z "${GATE_AUTH_TOKEN:-}" ]]; then
+  echo "Set GATE_AUTH_TOKEN first, then run again."
+  exit 1
+fi
+
 export N8N_RESTRICT_FILE_ACCESS_TO="$ROOT/data"
 export N8N_USER_FOLDER="$ROOT/.n8n"
 export N8N_SECURE_COOKIE=false
 export N8N_PORT=5678
+export N8N_HOST=127.0.0.1
+export N8N_LISTEN_ADDRESS=127.0.0.1
 export N8N_DIAGNOSTICS_ENABLED=false
 export N8N_PERSONALIZATION_ENABLED=false
 
 if ! curl -sf "http://127.0.0.1:8787/health" >/dev/null 2>&1; then
-  echo "Starting gate-server on :8787..."
-  GATE_AUTH_TOKEN="${GATE_AUTH_TOKEN:-dev-test-token}" \
+  echo "Starting local check server on 127.0.0.1:8787..."
+  GATE_AUTH_TOKEN="$GATE_AUTH_TOKEN" \
   GATE_OUTPUT_DIR="$ROOT/data/processed" \
-  node scripts/gate-server.mjs >/tmp/secure-prompt-gate.log 2>&1 &
+  node scripts/gate-server.mjs >/tmp/tersegate-gate.log 2>&1 &
   sleep 1
 fi
 
-echo "n8n: http://localhost:5678"
-echo "gate: http://127.0.0.1:8787"
+echo "ui: http://127.0.0.1:5678"
+echo "check server: http://127.0.0.1:8787"
 echo "File writes restricted to $N8N_RESTRICT_FILE_ACCESS_TO"
 exec npx --yes n8n@2.37.10

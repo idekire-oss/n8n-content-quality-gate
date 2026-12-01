@@ -10,7 +10,7 @@
     "smoke": "node scripts/smoke-test.mjs",
     "eval": "node evals/run-evals.mjs",
     "build:workflow": "node scripts/build-workflow.mjs",
-    "gate-server": "node scripts/gate-server.mjs",
+    "gate-server": "node -e \"if(!process.env.GATE_AUTH_TOKEN){console.error('Set GATE_AUTH_TOKEN');process.exit(1)}\" && node scripts/gate-server.mjs",
     "tersegate": "node bin/tersegate"
   }
 }
