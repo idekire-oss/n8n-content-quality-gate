@@ -8,6 +8,8 @@ import { runPipeline } from "../gate/pipeline.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.env.GATE_PORT || 8787);
 const bindHost = process.env.GATE_BIND || "127.0.0.1";
+const allowRemote = process.env.GATE_ALLOW_REMOTE === "1";
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
 const expectedToken = process.env.GATE_AUTH_TOKEN || "";
 const authMode = process.env.GATE_AUTH_MODE || "either";
 const outputDir = process.env.GATE_OUTPUT_DIR || join(root, "data", "processed");
@@ -16,6 +18,11 @@ const maxAttempts = Number(process.env.GATE_MAX_ATTEMPTS || 2);
 
 if (!expectedToken.trim()) {
   console.error("Set GATE_AUTH_TOKEN before starting the local server.");
+  process.exit(1);
+}
+
+if (!LOOPBACK.has(bindHost) && !allowRemote) {
+  console.error(`Refusing to bind to ${bindHost}. Use a loopback address, or set GATE_ALLOW_REMOTE=1 to override.`);
   process.exit(1);
 }
 
