@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { runPipeline } from "../gate/pipeline.mjs";
 import { refinePrompt, buildWorkerRequest, assertHardWall } from "../adk/sandbox.mjs";
 import { assertWorkerUrlAllowed } from "../adk/worker-http.mjs";
+import { signRequest } from "../gate/auth.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SECRET = "dev-test-token";
@@ -92,6 +93,31 @@ function assert(cond, msg) {
     expectedToken: SECRET,
   });
   assert(r.httpStatus === 401, "missing auth => 401");
+}
+
+// HMAC auth path
+{
+  const body = {
+    text: "Please summarize the onboarding checklist for new support agents.",
+    channel: "support",
+    source: "intake",
+  };
+  const rawBody = JSON.stringify(body);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = signRequest({ secret: SECRET, timestamp, rawBody });
+  const r = await runPipeline({
+    body,
+    rawBody,
+    headers: {
+      "x-gate-timestamp": timestamp,
+      "x-gate-signature": signature,
+      "user-agent": "Mozilla/5.0",
+    },
+    expectedToken: SECRET,
+    authMode: "hmac",
+  });
+  assert(r.httpStatus === 200, `hmac expected 200 got ${r.httpStatus}`);
+  assert(r.response.status === "accepted", "hmac accepted");
 }
 
 // Optional HTTP worker (mock fetch) on allowlisted host

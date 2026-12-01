@@ -1,4 +1,9 @@
-import { verifyAuth, extractBearer } from "../gate/auth.mjs";
+import {
+  verifyAuth,
+  extractBearer,
+  signRequest,
+  authenticateRequest,
+} from "../gate/auth.mjs";
 import { evaluateWaf } from "../gate/waf.mjs";
 import { runPreChecklist } from "../gate/pre-checklist.mjs";
 import { runPostChecklist } from "../gate/post-checklist.mjs";
@@ -14,6 +19,40 @@ function assert(cond, msg) {
 assert(extractBearer({ authorization: "Bearer abc" }) === "abc", "bearer extract");
 assert(verifyAuth({ token: "x", expectedToken: "x" }).authenticated, "auth ok");
 assert(!verifyAuth({ token: "x", expectedToken: "y" }).authenticated, "auth fail");
+
+{
+  const secret = "hmac-secret";
+  const rawBody = JSON.stringify({
+    text: "Please summarize onboarding for support agents today",
+    channel: "support",
+    source: "intake",
+  });
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = signRequest({ secret, timestamp, rawBody });
+  const ok = authenticateRequest({
+    headers: {
+      "x-gate-timestamp": timestamp,
+      "x-gate-signature": signature,
+    },
+    body: JSON.parse(rawBody),
+    rawBody,
+    expectedToken: secret,
+    authMode: "hmac",
+  });
+  assert(ok.authenticated && ok.method === "hmac", "hmac auth ok");
+
+  const bad = authenticateRequest({
+    headers: {
+      "x-gate-timestamp": timestamp,
+      "x-gate-signature": "00".repeat(32),
+    },
+    body: JSON.parse(rawBody),
+    rawBody,
+    expectedToken: secret,
+    authMode: "hmac",
+  });
+  assert(!bad.authenticated, "bad hmac rejected");
+}
 
 const muted = evaluateWaf({
   authenticated: false,

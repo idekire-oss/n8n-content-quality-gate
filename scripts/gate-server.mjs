@@ -8,6 +8,7 @@ import { runPipeline } from "../gate/pipeline.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.env.GATE_PORT || 8787);
 const expectedToken = process.env.GATE_AUTH_TOKEN || "dev-test-token";
+const authMode = process.env.GATE_AUTH_MODE || "either";
 const outputDir = process.env.GATE_OUTPUT_DIR || join(root, "data", "processed");
 const scoreThreshold = Number(process.env.GATE_SCORE_THRESHOLD || 85);
 const maxAttempts = Number(process.env.GATE_MAX_ATTEMPTS || 2);
@@ -51,6 +52,8 @@ const server = createServer(async (req, res) => {
       body,
       headers: req.headers,
       expectedToken,
+      authMode,
+      rawBody: raw.toString("utf8"),
       maxAttempts,
       scoreThreshold,
       bodyBytes: raw.length,

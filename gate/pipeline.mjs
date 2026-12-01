@@ -1,4 +1,4 @@
-import { extractBearer, verifyAuth } from "./auth.mjs";
+import { authenticateRequest } from "./auth.mjs";
 import { evaluateWaf } from "./waf.mjs";
 import { runPreChecklist } from "./pre-checklist.mjs";
 import { runPostChecklist } from "./post-checklist.mjs";
@@ -15,6 +15,8 @@ export async function runPipeline({
   body = {},
   headers = {},
   expectedToken,
+  authMode = "either",
+  rawBody,
   maxAttempts = 2,
   scoreThreshold = 85,
   bodyBytes,
@@ -24,8 +26,19 @@ export async function runPipeline({
 }) {
   const runId = randomUUID();
   const receivedAt = new Date().toISOString();
-  const token = extractBearer(headers, body.auth);
-  const auth = verifyAuth({ token, expectedToken });
+  const bodyStr =
+    typeof rawBody === "string"
+      ? rawBody
+      : Buffer.isBuffer(rawBody)
+        ? rawBody.toString("utf8")
+        : JSON.stringify(body ?? {});
+  const auth = authenticateRequest({
+    headers,
+    body,
+    rawBody: bodyStr,
+    expectedToken,
+    authMode,
+  });
 
   const waf = evaluateWaf({
     authenticated: auth.authenticated,

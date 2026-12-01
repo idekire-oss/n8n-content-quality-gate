@@ -1,4 +1,11 @@
-export { extractBearer, verifyAuth } from "./auth.mjs";
+export {
+  extractBearer,
+  extractHmacHeaders,
+  verifyAuth,
+  verifyHmac,
+  signRequest,
+  authenticateRequest,
+} from "./auth.mjs";
 export { evaluateWaf } from "./waf.mjs";
 export { runPreChecklist, sanitizeMetaToken } from "./pre-checklist.mjs";
 export { runPostChecklist } from "./post-checklist.mjs";

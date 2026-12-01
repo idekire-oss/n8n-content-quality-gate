@@ -59,13 +59,33 @@ Toggle workflow **Active** for `/webhook/secure-prompt-gate`.
 
 | Var | Default | Meaning |
 |---|---|---|
-| `GATE_AUTH_TOKEN` | `dev-test-token` | Shared bearer secret |
+| `GATE_AUTH_TOKEN` | `dev-test-token` | Shared secret (Bearer and/or HMAC) |
+| `GATE_AUTH_MODE` | `either` | `bearer` \| `hmac` \| `either` |
 | `GATE_PORT` | `8787` | Gate engine port |
 | `GATE_OUTPUT_DIR` | `data/processed` | Audit directory |
 | `GATE_SCORE_THRESHOLD` | `85` | Accept floor |
 | `GATE_MAX_ATTEMPTS` | `2` | Supervisor retry cap |
 | `GATE_WORKER_URL` | _(empty = stub)_ | Optional allowlisted worker HTTP URL |
 | `GATE_WORKER_ALLOWLIST` | `127.0.0.1,localhost,::1` | Comma-separated worker host allowlist |
+
+## HMAC auth (recommended)
+
+Sign the raw JSON body with HMAC-SHA256 over `${unix_ts}.${rawBody}`:
+
+```bash
+BODY='{"text":"Please summarize the onboarding checklist for new support agents.","channel":"support","source":"intake"}'
+TS=$(date +%s)
+SIG=$(GATE_AUTH_TOKEN=dev-test-token BODY="$BODY" TS="$TS" node --input-type=module -e \
+  "import {signRequest} from './gate/auth.mjs'; console.log(signRequest({secret:process.env.GATE_AUTH_TOKEN, timestamp:process.env.TS, rawBody:process.env.BODY}));")
+
+curl -s -X POST http://127.0.0.1:8787/v1/gate \
+  -H "Content-Type: application/json" \
+  -H "X-Gate-Timestamp: $TS" \
+  -H "X-Gate-Signature: $SIG" \
+  --data-binary "$BODY"
+```
+
+Bearer remains supported for local demos (`Authorization: Bearer …`). Prefer `GATE_AUTH_MODE=hmac` in shared environments.
 
 ## Stop
 

@@ -10,10 +10,10 @@ No Ollama. No LLM-as-judge. No chat-credit retries.
 
 ```
 POST /webhook/secure-prompt-gate
-Authorization: Bearer <token>
+Auth: Bearer <token>  OR  HMAC headers X-Gate-Timestamp + X-Gate-Signature
 { "text", "channel", "source" }
 
-→ auth (401 if missing/invalid)
+→ auth (401 if missing/invalid; HMAC recommended)
 → bot-mute silent 204 for unauth probes
 → PRE checklist (400 if bad schema)
 → ADK refine (model sees refined_prompt only)
