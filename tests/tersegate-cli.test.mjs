@@ -67,6 +67,34 @@ try {
   });
   assert(bad.status === "ingest_error", "empty prompt surfaces ingest_error");
 
+  // Keep under clarity threshold after autofix (length < 8).
+  const lowClarity = await runTersegatePrompt({
+    root,
+    text: "hi help",
+    source: "cli",
+    sendToModel: false,
+    interactive: true,
+    onNeedsJudgment: async ({ prompt }) => ({ action: "approve", text: prompt }),
+  });
+  assert(
+    ["ready", "blocked_guard", "prepare_error"].includes(lowClarity.status),
+    `human approve should continue, got ${lowClarity.status}`,
+  );
+  assert(
+    lowClarity.phases?.some((p) => p.step === "human_edit" && p.action === "approve"),
+    "human approve recorded",
+  );
+
+  const aborted = await runTersegatePrompt({
+    root,
+    text: "hi help",
+    source: "cli",
+    sendToModel: false,
+    interactive: true,
+    onNeedsJudgment: async () => ({ action: "abort" }),
+  });
+  assert(aborted.status === "aborted", "abort stops the run");
+
   console.log("TERSEGATE TESTS PASSED");
 } finally {
   rmSync(root, { recursive: true, force: true });

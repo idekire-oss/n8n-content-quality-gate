@@ -238,21 +238,65 @@ export async function runTersegatePrompt({
   }
 
   let { refine, scored, trail, context, prompt, phases } = initial;
+  let humanApproved = false;
 
   if (scored.score < SCORE_THRESHOLD) {
     if (interactive && typeof onNeedsJudgment === "function") {
       try {
-        const edited = await onNeedsJudgment({
+        const judgment = await onNeedsJudgment({
           prompt: refine.refined,
           score: scored,
           reason: "needs_judgment",
         });
-        if (edited && edited !== refine.refined) {
-          refine = refineText(edited, { context });
+
+        // Support structured { action, text } and legacy string returns.
+        let action = "approve";
+        let nextText = refine.refined;
+        if (judgment == null) {
+          action = "abort";
+        } else if (typeof judgment === "string") {
+          nextText = judgment;
+        } else if (typeof judgment === "object") {
+          action = judgment.action === "abort" ? "abort" : "approve";
+          if (typeof judgment.text === "string" && judgment.text.trim()) {
+            nextText = judgment.text.trim();
+          }
+        }
+
+        if (action === "abort") {
+          phases.push({ step: "human_edit", ok: true, action: "abort" });
+          safeLog(root, {
+            runId,
+            surface,
+            status: "aborted",
+            score: scored.score,
+            phases,
+          });
+          return {
+            runId,
+            status: "aborted",
+            refined: refine.refined,
+            score: scored,
+            context,
+            phases,
+            auto_fixes: trail,
+            statusLine: statusLineFor(root),
+            message: "Stopped at your request.",
+          };
+        }
+
+        if (nextText !== refine.refined) {
+          refine = refineText(nextText, { context });
           refine.original = prompt.text;
           scored = scoreRefined(refine);
-          phases.push({ step: "human_edit", ok: true, score: scored.score });
         }
+        humanApproved = true;
+        phases.push({
+          step: "human_edit",
+          ok: true,
+          action: "approve",
+          score: scored.score,
+        });
       } catch (err) {
         phases.push({
           step: "human_edit",
@@ -262,7 +306,8 @@ export async function runTersegatePrompt({
       }
     }
 
-    if (scored.score < SCORE_THRESHOLD) {
+    // Explicit human approval may continue even when clarity stays below threshold.
+    if (scored.score < SCORE_THRESHOLD && !humanApproved) {
       safeLog(root, {
         runId,
         surface,

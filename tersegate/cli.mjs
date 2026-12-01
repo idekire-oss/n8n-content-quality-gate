@@ -86,15 +86,16 @@ async function cmdPrompt(root, args) {
     sendToModel: !noModel,
     interactive: Boolean(process.stdin.isTTY),
     onNeedsJudgment: async ({ prompt, score }) => {
-      console.log(`\nThis needs your decision (clarity score ${score.score}).\nShortened prompt:\n`);
+      console.log(`\nThis needs your decision (clarity score ${score.score}).\nShortened text:\n`);
       console.log(prompt);
       const rl = createInterface({ input, output });
       const edited = await rl.question(
-        "\nPress Enter to keep it, type a new version, or type 'abort': ",
+        "\nPress Enter to approve, type a new version, or type 'abort': ",
       );
       rl.close();
-      if (edited.trim().toLowerCase() === "abort") return prompt;
-      return edited.trim() || prompt;
+      const trimmed = edited.trim();
+      if (trimmed.toLowerCase() === "abort") return { action: "abort" };
+      return { action: "approve", text: trimmed || prompt };
     },
   });
 
