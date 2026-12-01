@@ -1,12 +1,16 @@
 {
-  "name": "n8n-secure-prompt-gate",
+  "name": "tersegate",
   "private": true,
   "type": "module",
+  "bin": {
+    "tersegate": "./bin/tersegate"
+  },
   "scripts": {
-    "test": "node tests/gate-adk.test.mjs",
+    "test": "node tests/gate-adk.test.mjs && node tests/tersegate-cli.test.mjs",
     "smoke": "node scripts/smoke-test.mjs",
     "eval": "node evals/run-evals.mjs",
     "build:workflow": "node scripts/build-workflow.mjs",
-    "gate-server": "node scripts/gate-server.mjs"
+    "gate-server": "node scripts/gate-server.mjs",
+    "tersegate": "node bin/tersegate"
   }
 }

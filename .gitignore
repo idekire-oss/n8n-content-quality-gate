@@ -1,4 +1,5 @@
 .n8n/
+.tersegate/
 node_modules/
 
 data/processed/*.json

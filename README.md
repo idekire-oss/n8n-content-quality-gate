@@ -1,82 +1,58 @@
-# Secure Prompt Gate
+# Tersegate
 
-New development: **n8n + curated ADK** secure prompt gate.
+Free, open-source prompt gate: **refine → score → gate → guard → model**.
 
-Webhook in → auth + WAF/bot-mute → PRE checklist → ADK prompt sandbox (hard wall) → bounded ReAct worker → POST checklist (≥85%) → supervisor (accept / backjob / abort) → audit JSON.
+Shortens prompts before they hit an AI model, blocks unsafe content, and logs every run locally. Target savings are **50–60%** tokens — **measured in `npm run eval`**, not promised as marketing until more public proof lands.
 
-No Ollama. No LLM-as-judge. No chat-credit retries.
+Flowcharts: [`docs/product/`](docs/product/) · Product design: [`docs/superpowers/specs/2026-12-01-tersegate-product-design.md`](docs/superpowers/specs/2026-12-01-tersegate-product-design.md)
 
-## Flow
-
-```
-POST /webhook/secure-prompt-gate
-Auth: Bearer <token>
-  or HMAC: X-Gate-Timestamp + X-Gate-Signature (raw body must be forwarded unchanged)
-{ "text", "channel", "source" }
-
-→ auth (401 if missing/invalid; HMAC recommended on direct :8787/v1/gate)
-→ bot-mute silent 204 for unauth probes
-→ PRE checklist (400 if bad schema)
-→ ADK refine (model sees refined_prompt only)
-→ worker stub / hook
-→ POST score; accept ≥85 or backjob feedback
-→ data/processed/<runId>.json
-```
-
-HMAC tip: prefer signing calls to `http://127.0.0.1:8787/v1/gate` directly. Through n8n, the workflow forwards `X-Gate-*` and the inbound raw body (webhook `rawBody: true`) so the signature still matches.
-
-## KPIs
-
-| KPI | Target |
-|---|---|
-| Output quality | ≥ 85% weighted checklist |
-| Token usage | ~60% reduction vs naive multi-turn chat |
-
-## Files
-
-| Path | Purpose |
-|---|---|
-| `INSTALL.md` | Install and run |
-| `workflow/secure-prompt-gate.json` | Import into n8n |
-| `gate/` | Auth, WAF, PRE/POST, supervisor |
-| `adk/` | Prompt sandbox + ReAct stub |
-| `scripts/gate-server.mjs` | Local gate engine (`:8787`) |
-| `samples/` | Request bodies |
-| `docs/superpowers/specs/2026-12-01-secure-prompt-gate-adk-design.md` | Design |
-| `NODES.md` | Node map |
-
-## Quick start
-
-Need Node.js 20+.
+## Quick start (CLI)
 
 ```bash
 npm test
-npm run smoke
-npm run eval
-npm run build:workflow
+node bin/tersegate init
+node bin/tersegate status
+node bin/tersegate prompt "Summarize onboarding for new support agents in three bullets." --no-model
+node bin/tersegate prompt "Summarize onboarding for new support agents in three bullets."
+```
+
+`init` creates `.tersegate/` and a goals file (`ROADMAP.md` by default). The status line shows project %.
+
+## What happens on each prompt
+
+1. Refine (trim fluff, no model tokens)
+2. Score clarity + token delta
+3. Gate — simple fails auto-retry; hard cases ask you to edit
+4. Guard — secrets / injection / unsafe patterns
+5. Send refined prompt through the hard-wall ADK kernel to the model stub/hook
+6. Log to the local workspace DB and refresh status %
+
+## Kernel (n8n + local server)
+
+The policy engine under `gate/` + `adk/` still powers HTTP/n8n:
+
+```bash
 npm run gate-server
+./start.sh   # n8n on :5678, import workflow/secure-prompt-gate.json
 ```
 
-In another terminal:
+See `INSTALL.md` and `NODES.md` for HMAC/Bearer, bot-mute, and webhook details.
+
+## Evals
 
 ```bash
-chmod +x start.sh
-./start.sh
+npm run eval
 ```
 
-Open http://localhost:5678 → import `workflow/secure-prompt-gate.json`.
+Reports measured reduction vs a naive multi-turn baseline. Do not treat the target band as a guarantee until you are satisfied with those numbers.
 
-```bash
-curl -s -X POST http://127.0.0.1:8787/v1/gate \
-  -H "Authorization: Bearer dev-test-token" \
-  -H "Content-Type: application/json" \
-  --data-binary "@samples/auth-valid.json"
-```
+## Layout
 
-Set `GATE_AUTH_TOKEN` in production. Default `dev-test-token` is for local demos only.
-
-## Security notes
-
-- Authenticated users are **never** muted on User-Agent alone.
-- Unauthenticated bot probes get **no useful return body** (204).
-- Raw prompt never enters the worker request (hard wall).
+| Path | Role |
+|---|---|
+| `bin/tersegate` | CLI |
+| `tersegate/` | CLI pipeline, goals, workspace DB |
+| `gate/` | Auth, WAF, PRE/POST, supervisor |
+| `adk/` | Prompt sandbox hard wall + worker |
+| `evals/` | Token-reduction fixtures |
+| `workflow/` | Optional n8n orchestration |

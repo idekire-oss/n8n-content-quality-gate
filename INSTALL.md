@@ -1,20 +1,36 @@
-# Install Secure Prompt Gate
+# Install Tersegate
 
-Local only. No Ollama. No paid LLM judge APIs.
+Local only. No Ollama judge. No paid LLM-as-judge APIs.
 
 ## Requirements
 
 - Node.js 20+
-- n8n via `npx` (no global install required)
+- Optional: n8n via `npx` for webhook orchestration
 
 ```bash
 node -v
 ```
 
-## Setup
+## CLI setup
 
 ```bash
 npm test
+node bin/tersegate init
+node bin/tersegate status
+node bin/tersegate prompt "Draft a short status update for the launch." --no-model
+```
+
+Goals source options:
+
+```bash
+node bin/tersegate init --goals ROADMAP.md
+node bin/tersegate init --goals goals.yaml
+node bin/tersegate init --goals github
+```
+
+## Kernel / n8n setup
+
+```bash
 npm run smoke
 npm run eval
 npm run build:workflow

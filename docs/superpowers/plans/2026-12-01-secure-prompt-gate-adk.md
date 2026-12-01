@@ -55,6 +55,9 @@
 - [x] Rubric weight tuning + eval fixtures for 60% token cut (`npm run eval`)
 - [x] Real worker HTTP adapter + allowlisted SSRF guards (`adk/worker-http.mjs`)
 - [x] Stronger auth (HMAC request signatures; Bearer still for demos)
+- [x] Tersegate product spec + CLI MVP (`bin/tersegate`, workspace DB, goals/status %)
+- [ ] Browser status panel
+- [ ] MCP / Python surfaces
 - [ ] Parallel worktree chunk agents for WAF edge cases
 - [ ] Optional richer n8n canvas checklist nodes (engine remains source of truth)
 - [ ] Optional JWT auth mode (later)
