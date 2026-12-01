@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
+const gatePort = process.env.GATE_PORT || "8787";
 
 function node(partial) {
   return {
@@ -28,7 +29,7 @@ const workflow = {
       position: [-240, 40],
       parameters: {
         content:
-          "## Tersegate\nChecks text before it is sent.\n\nPOST `/webhook/secure-prompt-gate`\nNeeds a sign-in header.\nLocal server: `http://127.0.0.1:8787/v1/gate`\nUI listens on this computer only.\nSet `GATE_AUTH_TOKEN` in the environment.",
+          `## Tersegate\nChecks text before it is sent.\n\nPOST \`/webhook/secure-prompt-gate\`\nNeeds a sign-in header.\nLocal server: \`http://127.0.0.1:${gatePort}/v1/gate\`\nUI listens on this computer only.\nSet \`GATE_AUTH_TOKEN\` in the environment.`,
         height: 280,
         width: 320,
         color: 5,
@@ -165,7 +166,7 @@ try {
             {
               id: "cfg-gate",
               name: "gateUrl",
-              value: "http://127.0.0.1:8787/v1/gate",
+              value: `http://127.0.0.1:${gatePort}/v1/gate`,
               type: "string",
             },
             {

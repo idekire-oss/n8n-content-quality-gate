@@ -9,7 +9,8 @@ if (-not $env:GATE_AUTH_TOKEN) {
 $env:N8N_RESTRICT_FILE_ACCESS_TO = Join-Path $Root "data"
 $env:N8N_USER_FOLDER = Join-Path $Root ".n8n"
 $env:N8N_SECURE_COOKIE = "false"
-$env:N8N_PORT = "5678"
+if (-not $env:N8N_PORT) { $env:N8N_PORT = "5678" }
+if (-not $env:GATE_PORT) { $env:GATE_PORT = "8787" }
 $env:N8N_HOST = "127.0.0.1"
 $env:N8N_LISTEN_ADDRESS = "127.0.0.1"
 $env:N8N_DIAGNOSTICS_ENABLED = "false"
@@ -22,14 +23,14 @@ $env:NODE_FUNCTION_ALLOW_BUILTIN = "crypto"
 $env:N8N_BLOCK_ENV_ACCESS_IN_NODE = "false"
 
 try {
-  Invoke-WebRequest -Uri "http://127.0.0.1:8787/health" -UseBasicParsing | Out-Null
+  Invoke-WebRequest -Uri "http://127.0.0.1:$($env:GATE_PORT)/health" -UseBasicParsing | Out-Null
 } catch {
-  Write-Host "Starting local check server on 127.0.0.1:8787..."
+  Write-Host "Starting local check server on 127.0.0.1:$($env:GATE_PORT)..."
   $env:GATE_OUTPUT_DIR = Join-Path $Root "data\processed"
   Start-Process -WindowStyle Hidden -FilePath "node" -ArgumentList "scripts/gate-server.mjs"
   Start-Sleep -Seconds 1
 }
 
-Write-Host "ui: http://127.0.0.1:5678"
-Write-Host "check server: http://127.0.0.1:8787"
+Write-Host "ui: http://127.0.0.1:$($env:N8N_PORT)"
+Write-Host "check server: http://127.0.0.1:$($env:GATE_PORT)"
 npx --yes n8n@2.37.10

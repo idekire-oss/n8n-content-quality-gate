@@ -11,7 +11,10 @@ fi
 export N8N_RESTRICT_FILE_ACCESS_TO="$ROOT/data"
 export N8N_USER_FOLDER="$ROOT/.n8n"
 export N8N_SECURE_COOKIE=false
-export N8N_PORT=5678
+N8N_PORT="${N8N_PORT:-5678}"
+GATE_PORT="${GATE_PORT:-8787}"
+export N8N_PORT
+export GATE_PORT
 export N8N_HOST=127.0.0.1
 export N8N_LISTEN_ADDRESS=127.0.0.1
 export N8N_DIAGNOSTICS_ENABLED=false
@@ -23,15 +26,15 @@ export N8N_HIRING_BANNER_ENABLED=false
 export NODE_FUNCTION_ALLOW_BUILTIN=crypto
 export N8N_BLOCK_ENV_ACCESS_IN_NODE=false
 
-if ! curl -sf "http://127.0.0.1:8787/health" >/dev/null 2>&1; then
-  echo "Starting local check server on 127.0.0.1:8787..."
+if ! curl -sf "http://127.0.0.1:${GATE_PORT}/health" >/dev/null 2>&1; then
+  echo "Starting local check server on 127.0.0.1:${GATE_PORT}..."
   GATE_AUTH_TOKEN="$GATE_AUTH_TOKEN" \
   GATE_OUTPUT_DIR="$ROOT/data/processed" \
   node scripts/gate-server.mjs >/tmp/tersegate-gate.log 2>&1 &
   sleep 1
 fi
 
-echo "ui: http://127.0.0.1:5678"
-echo "check server: http://127.0.0.1:8787"
+echo "ui: http://127.0.0.1:${N8N_PORT}"
+echo "check server: http://127.0.0.1:${GATE_PORT}"
 echo "File writes restricted to $N8N_RESTRICT_FILE_ACCESS_TO"
 exec npx --yes n8n@2.37.10
