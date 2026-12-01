@@ -45,7 +45,9 @@ const workflow = {
         httpMethod: "POST",
         path: "secure-prompt-gate",
         responseMode: "responseNode",
-        options: {},
+        options: {
+          rawBody: true,
+        },
       },
     }),
     node({
@@ -88,11 +90,21 @@ const headers = item.headers || {};
 const authHeader = headers.authorization || headers.Authorization || '';
 // Forward inbound UA so WAF/bot-mute can see the real client (never overwrite with n8n UA).
 const userAgent = headers['user-agent'] || headers['User-Agent'] || '';
+const gateTimestamp = headers['x-gate-timestamp'] || headers['X-Gate-Timestamp'] || '';
+const gateSignature = headers['x-gate-signature'] || headers['X-Gate-Signature'] || '';
+// Prefer exact inbound raw bytes for HMAC; fall back only when rawBody unavailable.
+let rawBody = '';
+if (typeof item.rawBody === 'string') rawBody = item.rawBody;
+else if (item.rawBody && Buffer.isBuffer(item.rawBody)) rawBody = item.rawBody.toString('utf8');
+else if (typeof item.body === 'string') rawBody = item.body;
+else rawBody = JSON.stringify(body);
 return [{
   json: {
-    gateBody: body,
+    rawBody,
     authHeader,
     userAgent,
+    gateTimestamp,
+    gateSignature,
     gateUrl: $('Config').first().json.gateUrl,
   },
 }];`,
@@ -114,11 +126,14 @@ return [{
             { name: "Authorization", value: "={{ $json.authHeader }}" },
             { name: "Content-Type", value: "application/json" },
             { name: "User-Agent", value: "={{ $json.userAgent }}" },
+            { name: "X-Gate-Timestamp", value: "={{ $json.gateTimestamp }}" },
+            { name: "X-Gate-Signature", value: "={{ $json.gateSignature }}" },
           ],
         },
         sendBody: true,
-        specifyBody: "json",
-        jsonBody: "={{ JSON.stringify($json.gateBody) }}",
+        contentType: "raw",
+        rawContentType: "application/json",
+        body: "={{ $json.rawBody }}",
         options: {
           timeout: 60000,
           response: { response: { fullResponse: true, neverError: true } },

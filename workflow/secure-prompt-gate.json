@@ -31,7 +31,9 @@
         "httpMethod": "POST",
         "path": "secure-prompt-gate",
         "responseMode": "responseNode",
-        "options": {}
+        "options": {
+          "rawBody": true
+        }
       }
     },
     {
@@ -74,7 +76,7 @@
         280
       ],
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\nconst headers = item.headers || {};\nconst authHeader = headers.authorization || headers.Authorization || '';\n// Forward inbound UA so WAF/bot-mute can see the real client (never overwrite with n8n UA).\nconst userAgent = headers['user-agent'] || headers['User-Agent'] || '';\nreturn [{\n  json: {\n    gateBody: body,\n    authHeader,\n    userAgent,\n    gateUrl: $('Config').first().json.gateUrl,\n  },\n}];"
+        "jsCode": "const item = $input.first().json;\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\nconst headers = item.headers || {};\nconst authHeader = headers.authorization || headers.Authorization || '';\n// Forward inbound UA so WAF/bot-mute can see the real client (never overwrite with n8n UA).\nconst userAgent = headers['user-agent'] || headers['User-Agent'] || '';\nconst gateTimestamp = headers['x-gate-timestamp'] || headers['X-Gate-Timestamp'] || '';\nconst gateSignature = headers['x-gate-signature'] || headers['X-Gate-Signature'] || '';\n// Prefer exact inbound raw bytes for HMAC; fall back only when rawBody unavailable.\nlet rawBody = '';\nif (typeof item.rawBody === 'string') rawBody = item.rawBody;\nelse if (item.rawBody && Buffer.isBuffer(item.rawBody)) rawBody = item.rawBody.toString('utf8');\nelse if (typeof item.body === 'string') rawBody = item.body;\nelse rawBody = JSON.stringify(body);\nreturn [{\n  json: {\n    rawBody,\n    authHeader,\n    userAgent,\n    gateTimestamp,\n    gateSignature,\n    gateUrl: $('Config').first().json.gateUrl,\n  },\n}];"
       }
     },
     {
@@ -104,12 +106,21 @@
             {
               "name": "User-Agent",
               "value": "={{ $json.userAgent }}"
+            },
+            {
+              "name": "X-Gate-Timestamp",
+              "value": "={{ $json.gateTimestamp }}"
+            },
+            {
+              "name": "X-Gate-Signature",
+              "value": "={{ $json.gateSignature }}"
             }
           ]
         },
         "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.gateBody) }}",
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
         "options": {
           "timeout": 60000,
           "response": {

@@ -10,10 +10,11 @@ No Ollama. No LLM-as-judge. No chat-credit retries.
 
 ```
 POST /webhook/secure-prompt-gate
-Auth: Bearer <token>  OR  HMAC headers X-Gate-Timestamp + X-Gate-Signature
+Auth: Bearer <token>
+  or HMAC: X-Gate-Timestamp + X-Gate-Signature (raw body must be forwarded unchanged)
 { "text", "channel", "source" }
 
-→ auth (401 if missing/invalid; HMAC recommended)
+→ auth (401 if missing/invalid; HMAC recommended on direct :8787/v1/gate)
 → bot-mute silent 204 for unauth probes
 → PRE checklist (400 if bad schema)
 → ADK refine (model sees refined_prompt only)
@@ -21,6 +22,8 @@ Auth: Bearer <token>  OR  HMAC headers X-Gate-Timestamp + X-Gate-Signature
 → POST score; accept ≥85 or backjob feedback
 → data/processed/<runId>.json
 ```
+
+HMAC tip: prefer signing calls to `http://127.0.0.1:8787/v1/gate` directly. Through n8n, the workflow forwards `X-Gate-*` and the inbound raw body (webhook `rawBody: true`) so the signature still matches.
 
 ## KPIs
 
