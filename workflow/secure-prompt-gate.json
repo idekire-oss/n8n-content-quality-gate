@@ -74,7 +74,7 @@
         280
       ],
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\nconst headers = item.headers || {};\nconst authHeader = headers.authorization || headers.Authorization || '';\nreturn [{\n  json: {\n    gateBody: body,\n    authHeader,\n    gateUrl: $('Config').first().json.gateUrl,\n  },\n}];"
+        "jsCode": "const item = $input.first().json;\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\nconst headers = item.headers || {};\nconst authHeader = headers.authorization || headers.Authorization || '';\n// Forward inbound UA so WAF/bot-mute can see the real client (never overwrite with n8n UA).\nconst userAgent = headers['user-agent'] || headers['User-Agent'] || '';\nreturn [{\n  json: {\n    gateBody: body,\n    authHeader,\n    userAgent,\n    gateUrl: $('Config').first().json.gateUrl,\n  },\n}];"
       }
     },
     {
@@ -103,7 +103,7 @@
             },
             {
               "name": "User-Agent",
-              "value": "n8n-secure-prompt-gate/1"
+              "value": "={{ $json.userAgent }}"
             }
           ]
         },

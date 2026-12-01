@@ -8,8 +8,8 @@ Policy lives in `gate/` + `adk/` and runs via `scripts/gate-server.mjs`. n8n orc
 |---|---|---|
 | Webhook | Trigger | POST JSON. `responseMode=responseNode` for real status codes. Path: `secure-prompt-gate`. |
 | Config | Set | `gateUrl`, `outputDir`. |
-| Prepare Gate Call | Code | Forward body + inbound `Authorization` header to the gate engine. |
-| Call Secure Gate | HTTP Request | POST `http://127.0.0.1:8787/v1/gate`. Full response + neverError so 401/204/422 are visible. |
+| Prepare Gate Call | Code | Forward body + inbound `Authorization` and `User-Agent` (required for bot-mute). |
+| Call Secure Gate | HTTP Request | POST `http://127.0.0.1:8787/v1/gate`. Passes through client UA — does not overwrite with an n8n UA. Full response + neverError so 401/204/422 are visible. |
 | Normalize Gate Response | Code | Map status codes; treat 204 as mute. |
 | Bot Mute? | IF | Silent path vs JSON path. |
 | Respond Mute | Respond to Webhook | Empty 204 — no teach-back. |

@@ -86,10 +86,13 @@ const workflow = {
 const body = item.body && typeof item.body === 'object' ? item.body : item;
 const headers = item.headers || {};
 const authHeader = headers.authorization || headers.Authorization || '';
+// Forward inbound UA so WAF/bot-mute can see the real client (never overwrite with n8n UA).
+const userAgent = headers['user-agent'] || headers['User-Agent'] || '';
 return [{
   json: {
     gateBody: body,
     authHeader,
+    userAgent,
     gateUrl: $('Config').first().json.gateUrl,
   },
 }];`,
@@ -110,7 +113,7 @@ return [{
           parameters: [
             { name: "Authorization", value: "={{ $json.authHeader }}" },
             { name: "Content-Type", value: "application/json" },
-            { name: "User-Agent", value: "n8n-secure-prompt-gate/1" },
+            { name: "User-Agent", value: "={{ $json.userAgent }}" },
           ],
         },
         sendBody: true,
