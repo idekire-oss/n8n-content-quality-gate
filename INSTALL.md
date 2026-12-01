@@ -16,6 +16,7 @@ node -v
 ```bash
 npm test
 npm run smoke
+npm run eval
 npm run build:workflow
 ```
 
@@ -63,6 +64,8 @@ Toggle workflow **Active** for `/webhook/secure-prompt-gate`.
 | `GATE_OUTPUT_DIR` | `data/processed` | Audit directory |
 | `GATE_SCORE_THRESHOLD` | `85` | Accept floor |
 | `GATE_MAX_ATTEMPTS` | `2` | Supervisor retry cap |
+| `GATE_WORKER_URL` | _(empty = stub)_ | Optional allowlisted worker HTTP URL |
+| `GATE_WORKER_ALLOWLIST` | `127.0.0.1,localhost,::1` | Comma-separated worker host allowlist |
 
 ## Stop
 

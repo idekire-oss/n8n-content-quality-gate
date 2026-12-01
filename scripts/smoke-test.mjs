@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runPipeline } from "../gate/pipeline.mjs";
 import { refinePrompt, buildWorkerRequest, assertHardWall } from "../adk/sandbox.mjs";
+import { assertWorkerUrlAllowed } from "../adk/worker-http.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SECRET = "dev-test-token";
@@ -25,9 +26,21 @@ function assert(cond, msg) {
   );
 }
 
+// SSRF allowlist
+{
+  assertWorkerUrlAllowed("http://127.0.0.1:9999/worker");
+  let blocked = false;
+  try {
+    assertWorkerUrlAllowed("http://169.254.169.254/latest/meta-data/");
+  } catch {
+    blocked = true;
+  }
+  assert(blocked, "metadata IP must be blocked");
+}
+
 // Auth user happy path — never bot-muted even with botty UA
 {
-  const r = runPipeline({
+  const r = await runPipeline({
     body: {
       text: "Please summarize the onboarding checklist for new support agents.",
       channel: "support",
@@ -47,7 +60,7 @@ function assert(cond, msg) {
 
 // Invalid payload
 {
-  const r = runPipeline({
+  const r = await runPipeline({
     body: { channel: "web" },
     headers: { authorization: `Bearer ${SECRET}` },
     expectedToken: SECRET,
@@ -57,7 +70,7 @@ function assert(cond, msg) {
 
 // Unauth bot probe => mute, no useful body
 {
-  const r = runPipeline({
+  const r = await runPipeline({
     body: { text: "scanning endpoints for weakness abcdefgh", channel: "web", source: "probe" },
     headers: { "user-agent": "curl/8.0" },
     expectedToken: SECRET,
@@ -69,7 +82,7 @@ function assert(cond, msg) {
 
 // Missing auth => 401 (not mute)
 {
-  const r = runPipeline({
+  const r = await runPipeline({
     body: {
       text: "I need help with my account settings today please",
       channel: "web",
@@ -81,9 +94,33 @@ function assert(cond, msg) {
   assert(r.httpStatus === 401, "missing auth => 401");
 }
 
+// Optional HTTP worker (mock fetch) on allowlisted host
+{
+  const r = await runPipeline({
+    body: {
+      text: "Write a brief confirmation that the ticket was received.",
+      channel: "support",
+      source: "mock-worker",
+    },
+    headers: { authorization: `Bearer ${SECRET}` },
+    expectedToken: SECRET,
+    workerUrl: "http://127.0.0.1:9/v1/worker",
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        status: "ok",
+        output: "Ticket received. Our team will follow up shortly with next steps.",
+        token_estimate: 40,
+      }),
+    }),
+  });
+  assert(r.response.status === "accepted", "mock http worker should accept");
+  assert(r.audit.worker_mode === "http", "worker_mode http");
+}
+
 const outDir = join(root, "data", "processed");
 mkdirSync(outDir, { recursive: true });
-const demo = runPipeline({
+const demo = await runPipeline({
   body: {
     text: "Draft a short acknowledgement for a product feedback email.",
     channel: "product",

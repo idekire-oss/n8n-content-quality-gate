@@ -49,6 +49,7 @@ Need Node.js 20+.
 ```bash
 npm test
 npm run smoke
+npm run eval
 npm run build:workflow
 npm run gate-server
 ```

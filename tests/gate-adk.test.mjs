@@ -5,6 +5,7 @@ import { runPostChecklist } from "../gate/post-checklist.mjs";
 import { supervise } from "../gate/supervisor.mjs";
 import { refinePrompt, buildWorkerRequest, assertHardWall } from "../adk/sandbox.mjs";
 import { runReactStub } from "../adk/react-worker-stub.mjs";
+import { assertWorkerUrlAllowed, invokeWorker } from "../adk/worker-http.mjs";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -68,5 +69,21 @@ assert(
   securityBlock.backjob.feedback.includes("no_pii_secret_leak"),
   "security miss in feedback",
 );
+
+assertWorkerUrlAllowed("http://localhost:8788/worker");
+let ssrf = false;
+try {
+  assertWorkerUrlAllowed("https://evil.example/steal");
+} catch {
+  ssrf = true;
+}
+assert(ssrf, "non-allowlisted host blocked");
+
+const stubbed = await invokeWorker(
+  buildWorkerRequest({
+    refined: refinePrompt({ text: "hello there friend please help", channel: "web", source: "t" }),
+  }),
+);
+assert(stubbed.status === "ok", "default stub worker ok");
 
 console.log("UNIT TESTS PASSED");

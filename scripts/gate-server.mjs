@@ -47,13 +47,15 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    const result = runPipeline({
+    const result = await runPipeline({
       body,
       headers: req.headers,
       expectedToken,
       maxAttempts,
       scoreThreshold,
       bodyBytes: raw.length,
+      workerUrl: process.env.GATE_WORKER_URL || undefined,
+      workerAllowlist: process.env.GATE_WORKER_ALLOWLIST || undefined,
     });
 
     try {

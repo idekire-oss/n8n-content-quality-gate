@@ -4,19 +4,23 @@ import { runPreChecklist } from "./pre-checklist.mjs";
 import { runPostChecklist } from "./post-checklist.mjs";
 import { supervise } from "./supervisor.mjs";
 import { refinePrompt, buildWorkerRequest, assertHardWall } from "../adk/sandbox.mjs";
-import { runReactStub } from "../adk/react-worker-stub.mjs";
+import { invokeWorker } from "../adk/worker-http.mjs";
 import { randomUUID } from "node:crypto";
 
 /**
  * Local end-to-end pipeline (same policy as n8n workflow).
+ * Worker defaults to in-process ReAct stub; optional allowlisted HTTP worker.
  */
-export function runPipeline({
+export async function runPipeline({
   body = {},
   headers = {},
   expectedToken,
   maxAttempts = 2,
   scoreThreshold = 85,
   bodyBytes,
+  workerUrl,
+  workerAllowlist,
+  fetchImpl,
 }) {
   const runId = randomUUID();
   const receivedAt = new Date().toISOString();
@@ -95,7 +99,11 @@ export function runPipeline({
     const workerReq = buildWorkerRequest({ refined });
     assertHardWall(workerReq, pre.text);
 
-    const worker = runReactStub(workerReq);
+    const worker = await invokeWorker(workerReq, {
+      workerUrl,
+      allowlist: workerAllowlist,
+      fetchImpl,
+    });
     lastWorker = worker;
     tokens += worker.token_estimate || 0;
 
@@ -156,6 +164,7 @@ export function runPipeline({
     decision: lastDecision?.decision,
     token_estimate: tokens,
     worker_status: lastWorker?.status,
+    worker_mode: workerUrl ? "http" : "stub",
     // raw prompt intentionally omitted from model-bound fields; hash only
   };
 

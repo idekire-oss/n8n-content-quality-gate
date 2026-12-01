@@ -52,7 +52,8 @@
 
 ### Task 4: Polish backlog (next)
 
-- [ ] Rubric weight tuning + eval fixtures for 60% token cut
-- [ ] Real worker HTTP adapter + allowlisted SSRF guards
+- [x] Rubric weight tuning + eval fixtures for 60% token cut (`npm run eval`)
+- [x] Real worker HTTP adapter + allowlisted SSRF guards (`adk/worker-http.mjs`)
 - [ ] Stronger auth (HMAC/JWT) beyond shared bearer
 - [ ] Parallel worktree chunk agents for WAF edge cases
+- [ ] Optional richer n8n canvas checklist nodes (engine remains source of truth)
