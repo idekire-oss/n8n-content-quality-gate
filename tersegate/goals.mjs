@@ -17,7 +17,7 @@ export function ensureGoalsFile(root, kind = "ROADMAP.md") {
   if (kind === "goals.yaml") {
     writeFileSync(
       path,
-      `goals:\n  - id: setup\n    title: Initialize Tersegate\n    done: true\n  - id: cli-mvp\n    title: Ship CLI refine/score/gate/guard\n    done: false\n  - id: prove-savings\n    title: Publish measured token savings\n    done: false\n`,
+      `goals:\n  - id: setup\n    title: First setup\n    done: true\n  - id: daily-check\n    title: Everyday check before send\n    done: false\n  - id: prove-savings\n    title: Publish measured savings tests\n    done: false\n`,
     );
   } else if (kind === "github") {
     writeFileSync(

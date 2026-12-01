@@ -1,54 +1,18 @@
-# Install Tersegate
+# Install
 
-This page has two parts:
+## Basic
 
-1. **Simple start** — for everyone  
-2. **Extra options** — for people connecting automation tools  
-
----
-
-## 1. Simple start
-
-### What you need
-
-- A computer with [Node.js 20+](https://nodejs.org) installed  
-- This Tersegate folder on your machine  
-
-Check Node:
-
-```bash
-node -v
-```
-
-### Set up once
+1. Install [Node.js](https://nodejs.org) 20+.  
+2. Open this folder.  
+3. Run:
 
 ```bash
 node bin/tersegate init
-```
-
-You should see a short “you’re set up” style message and a progress line.
-
-### Everyday use
-
-See progress:
-
-```bash
 node bin/tersegate status
+node bin/tersegate prompt "Draft a short update." --no-model
 ```
 
-Check a prompt (practice mode — does not call an AI model):
-
-```bash
-node bin/tersegate prompt "Draft a short status update for the launch." --no-model
-```
-
-Check a prompt and allow the local model hook:
-
-```bash
-node bin/tersegate prompt "Draft a short status update for the launch."
-```
-
-### Choose how progress is measured (optional)
+Progress list options:
 
 ```bash
 node bin/tersegate init --goals ROADMAP.md
@@ -56,61 +20,23 @@ node bin/tersegate init --goals goals.yaml
 node bin/tersegate init --goals github
 ```
 
----
+## Optional local server
 
-## 2. Extra options (technical)
-
-Use this section only if you want the local HTTP engine or n8n automation.
-
-### Tests and checks
+For people who connect other tools:
 
 ```bash
 npm test
-npm run smoke
-npm run eval
-npm run build:workflow
-```
-
-### Local gate engine
-
-```bash
-export GATE_AUTH_TOKEN=dev-test-token
-export GATE_OUTPUT_DIR="$(pwd)/data/processed"
 npm run gate-server
 ```
 
-Health check: `curl -s http://127.0.0.1:8787/health`
-
-### n8n
+Then optional UI runner:
 
 ```bash
-chmod +x start.sh
 ./start.sh
 ```
 
-Windows: `.\start.ps1`
+Import `workflow/secure-prompt-gate.json` if you use that UI. Point it at `http://127.0.0.1:8787/v1/gate`.
 
-Open http://localhost:5678 → create a local account → import `workflow/secure-prompt-gate.json`.
+Demo secret: set `GATE_AUTH_TOKEN` (default `dev-test-token`). Change it for real use.
 
-Confirm **Config → gateUrl** is `http://127.0.0.1:8787/v1/gate`.
-
-### Sign-in options for the engine
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `GATE_AUTH_TOKEN` | `dev-test-token` | Shared secret (demo only — change in real use) |
-| `GATE_AUTH_MODE` | `either` | `bearer`, `hmac`, or `either` |
-| `GATE_PORT` | `8787` | Engine port |
-| `GATE_OUTPUT_DIR` | `data/processed` | Where run records are saved |
-| `GATE_SCORE_THRESHOLD` | `85` | Accept threshold after model checks |
-| `GATE_MAX_ATTEMPTS` | `2` | How many repair tries |
-| `GATE_WORKER_URL` | _(empty)_ | Optional model worker URL |
-| `GATE_WORKER_ALLOWLIST` | loopback only | Allowed worker hosts |
-
-HMAC (recommended for shared setups) signs the raw JSON body. Examples are in the repo history / ask the maintainer if you need a copy-paste snippet for your shell.
-
-Bearer still works for local demos: `Authorization: Bearer …`.
-
-### Stop
-
-Press Ctrl+C in the terminal(s) running the engine or n8n.
+Stop with Ctrl+C.

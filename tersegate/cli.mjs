@@ -7,21 +7,12 @@ import { ensureGoalsFile, computeProgress, formatStatusLine } from "./goals.mjs"
 import { runTersegatePrompt } from "./pipeline.mjs";
 
 function usage() {
-  console.log(`Tersegate — checks your AI prompts before they are sent
+  console.log(`Tersegate — checks text before it is sent
 
-Commands:
   tersegate init [--goals ROADMAP.md|goals.yaml|github]
-      One-time setup. Creates your local folder and progress list.
-
   tersegate status
-      Shows your project progress as a percentage.
-
   tersegate prompt "<text>" [--channel web|support|product] [--no-model]
-      Shortens, checks, and guards your prompt.
-      Add --no-model to practice without calling an AI.
-
   tersegate help
-      Shows this message.
 `);
 }
 
@@ -110,12 +101,12 @@ async function cmdPrompt(root, args) {
   console.log(result.statusLine);
   const saved = result.score.reduction_pct;
   console.log(
-    `Result: ${result.status} · clarity ${result.score.score}/100 · size ${result.score.tokens_before}→${result.score.tokens_after} (${saved}% smaller)`,
+    `Result: ${result.status} · clarity ${result.score.score}/100 · ${saved}% shorter`,
   );
   if (result.refined) console.log(`Ready text: ${result.refined}`);
   if (result.message) console.log(result.message);
   if (result.errors) console.log(`Blocked: ${result.errors.join("; ")}`);
-  if (result.worker?.output) console.log(`AI reply: ${result.worker.output}`);
+  if (result.worker?.output) console.log(`Reply: ${result.worker.output}`);
 }
 
 async function main(argv) {

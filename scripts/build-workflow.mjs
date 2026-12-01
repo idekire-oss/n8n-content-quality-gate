@@ -18,7 +18,7 @@ function node(partial) {
 }
 
 const workflow = {
-  name: "Secure Prompt Gate (n8n + curated ADK)",
+  name: "Tersegate",
   nodes: [
     node({
       id: "sticky-start",
@@ -28,9 +28,9 @@ const workflow = {
       position: [-240, 40],
       parameters: {
         content:
-          "## Secure Prompt Gate\nn8n orchestrates PRE/POST checklists, supervision, WAF/bot-mute.\nCurated ADK applies prompt-sandbox hard wall.\n\nPOST `/webhook/secure-prompt-gate`\nRequires `Authorization: Bearer <token>`.\nGate engine: `http://127.0.0.1:8787/v1/gate`\n\nBot probes → silent 204. Auth users are never muted on UA alone.",
-        height: 300,
-        width: 360,
+          "## Tersegate\nChecks text before it is sent.\n\nPOST `/webhook/secure-prompt-gate`\nNeeds a sign-in header.\nLocal server: `http://127.0.0.1:8787/v1/gate`\n\nSigned-in users are not blocked by probe checks alone.",
+        height: 260,
+        width: 320,
         color: 5,
       },
     }),
