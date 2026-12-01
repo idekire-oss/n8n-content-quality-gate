@@ -57,60 +57,78 @@ const workflow = {
       typeVersion: 2,
       position: [240, 280],
       parameters: {
-        jsCode: `const crypto = require('crypto');
-const item = $input.first().json;
-const headers = item.headers || {};
-const authHeader = String(headers.authorization || headers.Authorization || '');
-const gateTimestamp = String(headers['x-gate-timestamp'] || headers['X-Gate-Timestamp'] || '');
-const gateSignature = String(headers['x-gate-signature'] || headers['X-Gate-Signature'] || '');
-const expected = String($env.GATE_AUTH_TOKEN || '');
-
-function timingSafeEqualString(a, b) {
-  const ab = Buffer.from(String(a));
-  const bb = Buffer.from(String(b));
-  if (ab.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ab, bb);
-}
-
-function timingSafeEqualHex(a, b) {
-  try {
-    const ab = Buffer.from(String(a), 'hex');
-    const bb = Buffer.from(String(b), 'hex');
-    if (ab.length === 0 || ab.length !== bb.length) return false;
-    return crypto.timingSafeEqual(ab, bb);
-  } catch {
-    return false;
-  }
-}
-
-function rawBodyFrom(item) {
-  if (typeof item.rawBody === 'string') return item.rawBody;
-  if (item.rawBody && Buffer.isBuffer(item.rawBody)) return item.rawBody.toString('utf8');
-  if (typeof item.body === 'string') return item.body;
-  if (item.body && typeof item.body === 'object') return JSON.stringify(item.body);
-  return '';
-}
-
-let allowed = false;
-if (expected && /^Bearer\\s+/i.test(authHeader)) {
-  const presented = authHeader.replace(/^Bearer\\s+/i, '').trim();
-  allowed = timingSafeEqualString(presented, expected);
-} else if (expected && gateTimestamp && gateSignature && /^\\d{10,13}$/.test(gateTimestamp)) {
-  const tsMs = gateTimestamp.length <= 10 ? Number(gateTimestamp) * 1000 : Number(gateTimestamp);
-  if (Number.isFinite(tsMs) && Math.abs(Date.now() - tsMs) <= 300000) {
-    const expectedSig = crypto
-      .createHmac('sha256', expected)
-      .update(gateTimestamp + '.' + rawBodyFrom(item))
-      .digest('hex');
-    allowed = timingSafeEqualHex(gateSignature, expectedSig);
-  }
-}
-
-if (!allowed) {
-  // Silent close — do not start the check pipeline.
+        jsCode: `function deny() {
   return [{ json: { mute: true, httpStatus: 204, response: null, allow: false } }];
 }
-return [{ json: { ...item, allow: true } }];`,
+
+try {
+  let crypto;
+  try {
+    crypto = require('crypto');
+  } catch {
+    return deny();
+  }
+
+  const item = $input.first().json;
+  const headers = item.headers || {};
+  const authHeader = String(headers.authorization || headers.Authorization || '');
+  const gateTimestamp = String(headers['x-gate-timestamp'] || headers['X-Gate-Timestamp'] || '');
+  const gateSignature = String(headers['x-gate-signature'] || headers['X-Gate-Signature'] || '');
+
+  let expected = '';
+  try {
+    expected = String($env.GATE_AUTH_TOKEN || '');
+  } catch {
+    return deny();
+  }
+  if (!expected) return deny();
+
+  function timingSafeEqualString(a, b) {
+    const ab = Buffer.from(String(a));
+    const bb = Buffer.from(String(b));
+    if (ab.length !== bb.length) return false;
+    return crypto.timingSafeEqual(ab, bb);
+  }
+
+  function timingSafeEqualHex(a, b) {
+    try {
+      const ab = Buffer.from(String(a), 'hex');
+      const bb = Buffer.from(String(b), 'hex');
+      if (ab.length === 0 || ab.length !== bb.length) return false;
+      return crypto.timingSafeEqual(ab, bb);
+    } catch {
+      return false;
+    }
+  }
+
+  function rawBodyFrom(item) {
+    if (typeof item.rawBody === 'string') return item.rawBody;
+    if (item.rawBody && Buffer.isBuffer(item.rawBody)) return item.rawBody.toString('utf8');
+    if (typeof item.body === 'string') return item.body;
+    if (item.body && typeof item.body === 'object') return JSON.stringify(item.body);
+    return '';
+  }
+
+  let allowed = false;
+  if (/^Bearer\\s+/i.test(authHeader)) {
+    const presented = authHeader.replace(/^Bearer\\s+/i, '').trim();
+    allowed = timingSafeEqualString(presented, expected);
+  } else if (gateTimestamp && gateSignature && /^\\d{10,13}$/.test(gateTimestamp)) {
+    const tsMs = gateTimestamp.length <= 10 ? Number(gateTimestamp) * 1000 : Number(gateTimestamp);
+    if (Number.isFinite(tsMs) && Math.abs(Date.now() - tsMs) <= 300000) {
+      const expectedSig = crypto
+        .createHmac('sha256', expected)
+        .update(gateTimestamp + '.' + rawBodyFrom(item))
+        .digest('hex');
+      allowed = timingSafeEqualHex(gateSignature, expectedSig);
+    }
+  }
+
+  if (!allowed) return deny();
+  return [{ json: { ...item, allow: true } }];
+} catch {
+  return deny();
+}`,
       },
     }),
     node({

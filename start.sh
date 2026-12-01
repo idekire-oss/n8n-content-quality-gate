@@ -16,6 +16,9 @@ export N8N_HOST=127.0.0.1
 export N8N_LISTEN_ADDRESS=127.0.0.1
 export N8N_DIAGNOSTICS_ENABLED=false
 export N8N_PERSONALIZATION_ENABLED=false
+# Needed by the Sign-In Code node (crypto + GATE_AUTH_TOKEN).
+export NODE_FUNCTION_ALLOW_BUILTIN=crypto
+export N8N_BLOCK_ENV_ACCESS_IN_NODE=false
 
 if ! curl -sf "http://127.0.0.1:8787/health" >/dev/null 2>&1; then
   echo "Starting local check server on 127.0.0.1:8787..."
