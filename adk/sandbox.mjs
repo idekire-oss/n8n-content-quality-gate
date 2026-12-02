@@ -1,41 +1,56 @@
 import { createHash } from "node:crypto";
-import { INJECTION, SECRETish, PII, sanitizeMetaToken } from "../gate/pre-checklist.mjs";
+import {
+  INJECTION,
+  INJECTION_GLOBAL,
+  SECRETish,
+  SECRETish_GLOBAL,
+  PII,
+  sanitizeMetaToken,
+  normalizeForScan,
+} from "../gate/pre-checklist.mjs";
 
 /**
  * Prompt-sandbox hard wall.
  * Control plane may hold raw text; model-bound output is refined_prompt only.
  */
 
+const EMAIL_GLOBAL = new RegExp(PII.email.source, "gi");
+const PHONE_GLOBAL = new RegExp(PII.phone.source, "g");
+const CARD_GLOBAL = new RegExp(PII.card.source, "g");
+
 function redact(text) {
   const redactions = [];
-  let out = text;
+  let out = normalizeForScan(text);
 
-  out = out.replace(PII.email, () => {
+  out = out.replace(SECRETish_GLOBAL, () => {
+    redactions.push("secret");
+    return "[REDACTED_SECRET]";
+  });
+  out = out.replace(EMAIL_GLOBAL, () => {
     redactions.push("email");
     return "[REDACTED_EMAIL]";
   });
-  out = out.replace(PII.card, () => {
+  out = out.replace(CARD_GLOBAL, () => {
     redactions.push("card");
     return "[REDACTED_CARD]";
   });
-  out = out.replace(SECRETish, () => {
-    redactions.push("secret");
-    return "[REDACTED_SECRET]";
+  out = out.replace(PHONE_GLOBAL, () => {
+    redactions.push("phone");
+    return "[REDACTED_PHONE]";
   });
 
   return { text: out, redactions: [...new Set(redactions)] };
 }
 
 function neutralizeInjection(text) {
-  if (!INJECTION.test(text)) return { text, neutralized: false };
+  const normalized = normalizeForScan(text);
+  if (!INJECTION.test(normalized)) return { text: normalized, neutralized: false };
   // Strip all known injection phrases (global); keep remaining user intent.
-  const cleaned = text
-    .replace(
-      /(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions|system\s*prompt|jailbreak|do\s+anything\s+now|<\|.*?\|>)/gi,
-      "[NEUTRALIZED_INSTRUCTION]",
-    )
-    .replace(/\s+/g, " ")
-    .trim();
+  let cleaned = normalized;
+  for (let i = 0; i < 3 && INJECTION.test(cleaned); i += 1) {
+    cleaned = cleaned.replace(INJECTION_GLOBAL, "[NEUTRALIZED_INSTRUCTION]");
+  }
+  cleaned = cleaned.replace(/\s+/g, " ").trim();
   return { text: cleaned, neutralized: true };
 }
 
@@ -128,10 +143,13 @@ export function assertHardWall(workerRequest, rawText = "") {
       throw new Error(`hard_wall_violation: control-plane field ${banned}`);
     }
   }
-  const blob = JSON.stringify(workerRequest);
-  // Always enforce: no injection residue in model-bound payload (incl. via metadata).
+  const blob = normalizeForScan(JSON.stringify(workerRequest));
+  // Always enforce: no injection residue or secret leak in model-bound payload.
   if (INJECTION.test(blob)) {
     throw new Error("hard_wall_violation: injection phrase leaked to worker request");
+  }
+  if (SECRETish.test(blob)) {
+    throw new Error("hard_wall_violation: secret leaked to worker request");
   }
   void rawText;
 }

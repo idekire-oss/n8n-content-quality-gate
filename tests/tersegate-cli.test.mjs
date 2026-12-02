@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ensureWorkspace, writeConfig, readConfig } from "../tersegate/db/workspace.mjs";
-import { ensureGoalsFile, computeProgress } from "../tersegate/goals.mjs";
+import { ensureGoalsFile, computeProgress, resolveGoalsPathSafe, relativeGoalsPath } from "../tersegate/goals.mjs";
 import { ingestPrompt } from "../tersegate/ingest.mjs";
 import { readPromptContext } from "../tersegate/context.mjs";
 import { refineText } from "../tersegate/refine.mjs";
@@ -22,6 +22,11 @@ try {
 
   const progress = computeProgress(root, readConfig(root));
   assert(progress.total >= 1, "roadmap goals parsed");
+
+  const rel = relativeGoalsPath(root, goalsPath);
+  assert(!rel.startsWith("/") && !rel.includes(".."), `relative goalsPath only: ${rel}`);
+  const escaped = resolveGoalsPathSafe(root, { goalsSource: "ROADMAP.md", goalsPath: "../../../../etc/passwd" });
+  assert(escaped.startsWith(root), "goalsPath traversal must stay inside workspace");
 
   const empty = ingestPrompt({ text: "   " });
   assert(!empty.ok && empty.error === "empty_prompt", "empty ingest rejected");

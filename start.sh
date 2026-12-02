@@ -26,11 +26,14 @@ export N8N_HIRING_BANNER_ENABLED=false
 export NODE_FUNCTION_ALLOW_BUILTIN=crypto
 export N8N_BLOCK_ENV_ACCESS_IN_NODE=false
 
+mkdir -p "$ROOT/.tersegate"
+chmod 700 "$ROOT/.tersegate"
+
 if ! curl -sf "http://127.0.0.1:${GATE_PORT}/health" >/dev/null 2>&1; then
   echo "Starting local check server on 127.0.0.1:${GATE_PORT}..."
   GATE_AUTH_TOKEN="$GATE_AUTH_TOKEN" \
   GATE_OUTPUT_DIR="$ROOT/data/processed" \
-  node scripts/gate-server.mjs >/tmp/tersegate-gate.log 2>&1 &
+  node scripts/gate-server.mjs >"$ROOT/.tersegate/gate-server.log" 2>&1 &
   sleep 1
 fi
 

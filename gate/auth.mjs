@@ -5,11 +5,10 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export function extractBearer(headers = {}, bodyAuth) {
+export function extractBearer(headers = {}) {
   const h = headers.authorization || headers.Authorization || "";
   const m = String(h).match(/^Bearer\s+(.+)$/i);
   if (m) return m[1].trim();
-  if (bodyAuth && typeof bodyAuth.token === "string") return bodyAuth.token.trim();
   return "";
 }
 
@@ -113,7 +112,7 @@ export function authenticateRequest({
   nowMs = Date.now(),
 }) {
   const mode = authMode || "either";
-  const bearer = extractBearer(headers, body.auth);
+  const bearer = extractBearer(headers);
   const { timestamp, signature } = extractHmacHeaders(headers);
   const hasHmac = Boolean(timestamp || signature);
 

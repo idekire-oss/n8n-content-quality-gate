@@ -5,12 +5,12 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { readConfig, listEvents } from "./db/workspace.mjs";
-import { computeProgress, defaultGoalsPath } from "./goals.mjs";
+import { computeProgress, resolveGoalsPathSafe } from "./goals.mjs";
 
 function readOpenGoalTitles(root, cfg) {
   try {
     const kind = cfg?.goalsSource || "ROADMAP.md";
-    const path = cfg?.goalsPath || defaultGoalsPath(root, kind);
+    const path = resolveGoalsPathSafe(root, cfg);
     if (!existsSync(path)) return [];
 
     if (kind === "goals.yaml") {

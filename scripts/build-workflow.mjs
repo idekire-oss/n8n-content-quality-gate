@@ -3,7 +3,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
-const gatePort = process.env.GATE_PORT || "8787";
 
 function node(partial) {
   return {
@@ -29,7 +28,7 @@ const workflow = {
       position: [-240, 40],
       parameters: {
         content:
-          `## Tersegate\nChecks text before it is sent.\n\nPOST \`/webhook/secure-prompt-gate\`\nNeeds a sign-in header.\nLocal server: \`http://127.0.0.1:${gatePort}/v1/gate\`\nUI listens on this computer only.\nSet \`GATE_AUTH_TOKEN\` in the environment.`,
+          "## Tersegate\nChecks text before it is sent.\n\nPOST `/webhook/secure-prompt-gate`\nNeeds a sign-in header.\nLocal server: `http://127.0.0.1:<GATE_PORT>/v1/gate`\nUI listens on this computer only.\nSet `GATE_AUTH_TOKEN` in the environment.",
         height: 280,
         width: 320,
         color: 5,
@@ -110,19 +109,41 @@ try {
     return '';
   }
 
+  const rawBody = rawBodyFrom(item);
+  if (Buffer.byteLength(rawBody, 'utf8') > 65536) return deny();
+
   let allowed = false;
-  if (/^Bearer\\s+/i.test(authHeader)) {
+  const hasHmac = Boolean(gateTimestamp || gateSignature);
+  if (hasHmac) {
+    if (gateTimestamp && gateSignature && /^\\d{10,13}$/.test(gateTimestamp)) {
+      const tsMs = gateTimestamp.length <= 10 ? Number(gateTimestamp) * 1000 : Number(gateTimestamp);
+      if (Number.isFinite(tsMs) && Math.abs(Date.now() - tsMs) <= 300000) {
+        const expectedSig = crypto
+          .createHmac('sha256', expected)
+          .update(gateTimestamp + '.' + rawBody)
+          .digest('hex');
+        if (timingSafeEqualHex(gateSignature, expectedSig)) {
+          try {
+            const store = $getWorkflowStaticData('global');
+            const seen = store.seenSignatures || (store.seenSignatures = {});
+            const now = Date.now();
+            for (const k of Object.keys(seen)) {
+              if (seen[k] <= now) delete seen[k];
+            }
+            if (seen[gateSignature]) return deny();
+            const keys = Object.keys(seen);
+            if (keys.length >= 2000) delete seen[keys[0]];
+            seen[gateSignature] = now + 300000;
+          } catch {
+            // Static data unavailable; downstream gate server still checks replays.
+          }
+          allowed = true;
+        }
+      }
+    }
+  } else if (/^Bearer\\s+/i.test(authHeader)) {
     const presented = authHeader.replace(/^Bearer\\s+/i, '').trim();
     allowed = timingSafeEqualString(presented, expected);
-  } else if (gateTimestamp && gateSignature && /^\\d{10,13}$/.test(gateTimestamp)) {
-    const tsMs = gateTimestamp.length <= 10 ? Number(gateTimestamp) * 1000 : Number(gateTimestamp);
-    if (Number.isFinite(tsMs) && Math.abs(Date.now() - tsMs) <= 300000) {
-      const expectedSig = crypto
-        .createHmac('sha256', expected)
-        .update(gateTimestamp + '.' + rawBodyFrom(item))
-        .digest('hex');
-      allowed = timingSafeEqualHex(gateSignature, expectedSig);
-    }
   }
 
   if (!allowed) return deny();
@@ -166,7 +187,7 @@ try {
             {
               id: "cfg-gate",
               name: "gateUrl",
-              value: `http://127.0.0.1:${gatePort}/v1/gate`,
+              value: "={{ 'http://127.0.0.1:' + ($env.GATE_PORT || '8787') + '/v1/gate' }}",
               type: "string",
             },
             {

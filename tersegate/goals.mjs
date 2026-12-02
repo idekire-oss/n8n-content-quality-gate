@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
+import { join, resolve, relative, sep } from "node:path";
 
 /**
  * Goals sources: ROADMAP.md checklist, goals.yaml-ish lines, or stub GitHub issues file.
@@ -9,6 +9,36 @@ export function defaultGoalsPath(root, kind = "ROADMAP.md") {
   if (kind === "goals.yaml") return join(root, "goals.yaml");
   if (kind === "github") return join(root, ".tersegate", "github-issues.cache.json");
   return join(root, "ROADMAP.md");
+}
+
+/**
+ * Resolve a goals path strictly inside root; rejects traversal or symlinks escaping root.
+ */
+export function resolveGoalsPathSafe(root, cfg) {
+  const kind = cfg?.goalsSource || "ROADMAP.md";
+  const fallback = defaultGoalsPath(root, kind);
+  const candidate = cfg?.goalsPath ? resolve(root, cfg.goalsPath) : fallback;
+  const resolvedRoot = resolve(root);
+
+  if (candidate !== resolvedRoot && !candidate.startsWith(resolvedRoot + sep)) {
+    return fallback;
+  }
+  if (existsSync(candidate)) {
+    try {
+      const realRoot = realpathSync(resolvedRoot);
+      const realTarget = realpathSync(candidate);
+      if (realTarget !== realRoot && !realTarget.startsWith(realRoot + sep)) {
+        return fallback;
+      }
+    } catch {
+      return fallback;
+    }
+  }
+  return candidate;
+}
+
+export function relativeGoalsPath(root, fullPath) {
+  return relative(resolve(root), resolve(fullPath)) || "ROADMAP.md";
 }
 
 export function ensureGoalsFile(root, kind = "ROADMAP.md") {
@@ -45,7 +75,7 @@ export function ensureGoalsFile(root, kind = "ROADMAP.md") {
 
 export function computeProgress(root, cfg) {
   const kind = cfg?.goalsSource || "ROADMAP.md";
-  const path = cfg?.goalsPath || defaultGoalsPath(root, kind);
+  const path = resolveGoalsPathSafe(root, cfg);
   if (!existsSync(path)) return { percent: 0, done: 0, total: 0, source: kind, path };
 
   if (kind === "goals.yaml") {

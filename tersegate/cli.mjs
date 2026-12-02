@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { ensureWorkspace, readConfig, writeConfig } from "./db/workspace.mjs";
-import { ensureGoalsFile, computeProgress, formatStatusLine } from "./goals.mjs";
+import { ensureGoalsFile, computeProgress, formatStatusLine, relativeGoalsPath } from "./goals.mjs";
 import { runTersegatePrompt } from "./pipeline.mjs";
 
 function usage() {
@@ -24,7 +24,7 @@ async function cmdInit(root, args) {
     const v = args[idx + 1];
     if (v === "goals.yaml" || v === "github" || v === "ROADMAP.md") goalsSource = v;
   }
-  const goalsPath = ensureGoalsFile(root, goalsSource);
+  const goalsPath = relativeGoalsPath(root, ensureGoalsFile(root, goalsSource));
   const cfg = writeConfig(root, {
     version: 1,
     goalsSource,

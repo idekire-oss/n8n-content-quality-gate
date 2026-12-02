@@ -37,6 +37,6 @@ export GATE_AUTH_TOKEN='choose-a-long-secret'
 ./start.sh
 ```
 
-Import `workflow/secure-prompt-gate.json`. The UI and check server listen on `127.0.0.1` only. Requests without a valid sign-in header are closed silently and never start the check.
+Import `workflow/secure-prompt-gate.json`. The UI and check server listen on loopback only. Requests without a valid sign-in header are closed silently and never start the check. Set `GATE_PORT` or `N8N_PORT` to pick custom local ports.
 
 Stop with Ctrl+C.

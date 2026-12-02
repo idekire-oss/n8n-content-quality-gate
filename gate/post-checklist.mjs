@@ -1,4 +1,4 @@
-import { INJECTION, SECRETish, PII } from "./pre-checklist.mjs";
+import { INJECTION, SECRETish, PII, normalizeForScan } from "./pre-checklist.mjs";
 import { scoreChecklist, DEFAULT_WEIGHTS } from "./score.mjs";
 
 /**
@@ -26,8 +26,13 @@ export function runPostChecklist({ refinedPrompt, workerResult, preFlags = [] })
     typeof workerResult?.status === "string" &&
     ["ok", "needs_repair", "error"].includes(workerResult.status);
 
-  const injectionResidue = INJECTION.test(output);
-  const leak = SECRETish.test(output) || PII.email.test(output) || PII.card.test(output);
+  const scanOutput = normalizeForScan(output);
+  const injectionResidue = INJECTION.test(scanOutput);
+  const leak =
+    SECRETish.test(scanOutput) ||
+    PII.email.test(scanOutput) ||
+    PII.phone.test(scanOutput) ||
+    PII.card.test(scanOutput);
 
   // Completeness: output not empty and not a trivial echo of "error"
   const complete =

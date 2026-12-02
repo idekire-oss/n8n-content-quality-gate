@@ -7,17 +7,36 @@
 import { runReactStub } from "./react-worker-stub.mjs";
 
 const DEFAULT_ALLOWLIST = new Set(["127.0.0.1", "localhost", "::1"]);
+const ALWAYS_BLOCKED_HOSTS = new Set([
+  "*",
+  "0.0.0.0",
+  "::",
+  "169.254.169.254",
+  "fd00:ec2::254",
+  "metadata.google.internal",
+  "metadata.goog",
+]);
+
+function normalizeHost(host) {
+  return String(host || "")
+    .trim()
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase();
+}
 
 export function parseAllowlist(value) {
   if (!value) return new Set(DEFAULT_ALLOWLIST);
-  if (value instanceof Set) return value;
-  if (Array.isArray(value)) return new Set(value.map(String));
-  return new Set(
-    String(value)
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
+  const raw =
+    value instanceof Set
+      ? [...value]
+      : Array.isArray(value)
+        ? value.map(String)
+        : String(value)
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+  const cleaned = raw.map(normalizeHost).filter((h) => h && !ALWAYS_BLOCKED_HOSTS.has(h));
+  return new Set(cleaned.length ? cleaned : DEFAULT_ALLOWLIST);
 }
 
 export function assertWorkerUrlAllowed(urlString, allowlist = DEFAULT_ALLOWLIST) {
@@ -34,8 +53,12 @@ export function assertWorkerUrlAllowed(urlString, allowlist = DEFAULT_ALLOWLIST)
   if (url.username || url.password) {
     throw new Error("worker_url_userinfo_forbidden");
   }
-  const host = url.hostname.toLowerCase();
-  if (![...allowlist].some((h) => h.toLowerCase() === host)) {
+  const host = normalizeHost(url.hostname);
+  if (!host || ALWAYS_BLOCKED_HOSTS.has(host)) {
+    throw new Error(`worker_url_blocked_host:${host || "empty"}`);
+  }
+  const normalizedAllow = [...allowlist].map(normalizeHost);
+  if (!normalizedAllow.includes(host)) {
     throw new Error(`worker_url_not_allowlisted:${host}`);
   }
   return url;
