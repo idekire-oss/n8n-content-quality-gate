@@ -188,14 +188,14 @@ assert(
   const ghToken = "ghp_1234567890abcdefghij1234567890";
   const text =
     `Please check api_key=${secretValue} and ${ghToken} ` +
-    "from 192.168.1.42 aa:bb:cc:dd:ee:ff /Users/alice/notes.txt hostname=dev-box or 555-234-5678";
+    "from 198.51.100.42 00:00:5e:00:53:01 /Users/example/notes.txt hostname=example-host or 555-234-5678";
   const r = refinePrompt({ text, channel: "support", source: "t" });
   assert(!r.refined_prompt.includes(secretValue), "secret value must be redacted");
   assert(!r.refined_prompt.includes(ghToken), "github token must be redacted");
-  assert(!r.refined_prompt.includes("192.168.1.42"), "ipv4 must be redacted");
-  assert(!r.refined_prompt.includes("aa:bb:cc:dd:ee:ff"), "mac must be redacted");
-  assert(!r.refined_prompt.includes("/Users/alice/notes.txt"), "local path must be redacted");
-  assert(!r.refined_prompt.includes("dev-box"), "hostname must be redacted");
+  assert(!r.refined_prompt.includes("198.51.100.42"), "ipv4 must be redacted");
+  assert(!r.refined_prompt.includes("00:00:5e:00:53:01"), "mac must be redacted");
+  assert(!r.refined_prompt.includes("/Users/example/notes.txt"), "local path must be redacted");
+  assert(!r.refined_prompt.includes("example-host"), "hostname must be redacted");
   assert(!r.refined_prompt.includes("555-234-5678"), "device number must be redacted");
   assert(r.refined_prompt.includes("[REDACTED_DEVICE]"), "device placeholder used");
   assert(r.redactions.includes("secret") && r.redactions.includes("device"), "redactions recorded");
@@ -203,7 +203,7 @@ assert(
 
   const postLeak = runPostChecklist({
     refinedPrompt: r.refined_prompt,
-    workerResult: { status: "ok", output: "Server responded from 10.20.30.40 successfully." },
+    workerResult: { status: "ok", output: "Server responded from 203.0.113.40 successfully." },
   });
   assert(postLeak.checks.no_pii_secret_leak === false, "post checklist blocks device IP leak");
 
@@ -211,7 +211,7 @@ assert(
   // ordinary times (12:30:45) and non-hex :: tokens (std::vector) must NOT be redacted.
   const ipv6Text =
     "Check hosts fe80::1ff:fe23:4567:890a. Also 2001:0db8:85a3:0000:0000:8a2e:0370:7334. " +
-    "Prefix 2001:db8::. Link fe80::. Mapped ::ffff:192.168.1.1. Nat 64:ff9b::192.0.2.33. " +
+    "Prefix 2001:db8::. Link fe80::. Mapped ::ffff:198.51.100.1. Nat 64:ff9b::192.0.2.33. " +
     "Full mapped 2001:db8:0:0:0:ffff:192.0.2.1. Loopback ::1. Zone fe80::1%eth0.";
   const ipv6Refined = refinePrompt({
     text: ipv6Text,
