@@ -7,7 +7,7 @@ import { runPipeline } from "../gate/pipeline.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.env.GATE_PORT || 8787);
-const bindHost = process.env.GATE_BIND || "127.0.0.1";
+const bindHost = process.env.GATE_BIND || "localhost";
 const normalizedBindHost = bindHost.trim().replace(/^\[|\]$/g, "").toLowerCase();
 const allowRemote = process.env.GATE_ALLOW_REMOTE === "1";
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);

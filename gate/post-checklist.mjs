@@ -31,7 +31,7 @@ export function runPostChecklist({ refinedPrompt, workerResult, preFlags = [] })
   const leak =
     SECRETish.test(scanOutput) ||
     PII.email.test(scanOutput) ||
-    PII.phone.test(scanOutput) ||
+    PII.device.test(scanOutput) ||
     PII.card.test(scanOutput);
 
   // Completeness: output not empty and not a trivial echo of "error"

@@ -53,9 +53,19 @@ const SECRET_SOURCE = [
 const SECRETish = new RegExp(`(?:${SECRET_SOURCE})`, "i");
 const SECRETish_GLOBAL = new RegExp(`(?:${SECRET_SOURCE})`, "gi");
 
+const DEVICE_SOURCE = [
+  "\\b(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\b",
+  "\\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}\\b",
+  "(?:^|[^a-z0-9:])::1\\b",
+  "\\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\\b",
+  "(?:\\/(?:Users|home)\\/[^\\s'\"`,;)]+|[A-Za-z]:\\\\Users\\\\[^\\s'\"`,;)]+)",
+  "\\b(?:hostname|device[_-]?id|mac[_-]?address|local[_-]?ip|ip[_-]?address|serial[_-]?number)\\s*[:=]\\s*['\"]?[^\\s'\"`,;]+['\"]?",
+  "(?:\\+?\\d{1,3}[\\s.-]?)?(?:\\(?\\d{3}\\)?[\\s.-]?)\\d{3}[\\s.-]?\\d{4}",
+].join("|");
+
 const PII = {
   email: /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i,
-  phone: /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}/,
+  device: new RegExp(`(?:${DEVICE_SOURCE})`, "i"),
   card: /\b(?:\d[ -]*?){13,19}\b/,
 };
 
@@ -93,9 +103,10 @@ export function runPreChecklist(body = {}) {
   if (text && INJECTION.test(text)) flags.push("injection_pattern");
   if (sourceRaw && INJECTION.test(sourceRaw)) flags.push("injection_in_source");
   if (text && SECRETish.test(text)) flags.push("secret_pattern");
-  if (text && (PII.email.test(text) || PII.phone.test(text) || PII.card.test(text))) {
+  if (text && (PII.email.test(text) || PII.device.test(text) || PII.card.test(text))) {
     flags.push("pii_pattern");
   }
+  if (text && PII.device.test(text)) flags.push("device_detail_pattern");
 
   // High-risk injection on unauthenticated path is a hard PRE fail when combined
   // with missing auth — callers pass auth separately. Here we only collect flags;

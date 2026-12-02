@@ -182,17 +182,30 @@ assert(
   }
 }
 
-// Full secret value and phone redaction
+// Full secret value and device detail redaction (IPs, MAC, local paths, device numbers)
 {
   const secretValue = "sk-proj-supersecretvalue1234567890";
   const ghToken = "ghp_1234567890abcdefghij1234567890";
-  const text = `Please check api_key=${secretValue} and ${ghToken} or call 555-234-5678`;
+  const text =
+    `Please check api_key=${secretValue} and ${ghToken} ` +
+    "from 192.168.1.42 aa:bb:cc:dd:ee:ff /Users/alice/notes.txt hostname=dev-box or 555-234-5678";
   const r = refinePrompt({ text, channel: "support", source: "t" });
   assert(!r.refined_prompt.includes(secretValue), "secret value must be redacted");
   assert(!r.refined_prompt.includes(ghToken), "github token must be redacted");
-  assert(!r.refined_prompt.includes("555-234-5678"), "phone number must be redacted");
-  assert(r.redactions.includes("secret") && r.redactions.includes("phone"), "redactions recorded");
+  assert(!r.refined_prompt.includes("192.168.1.42"), "ipv4 must be redacted");
+  assert(!r.refined_prompt.includes("aa:bb:cc:dd:ee:ff"), "mac must be redacted");
+  assert(!r.refined_prompt.includes("/Users/alice/notes.txt"), "local path must be redacted");
+  assert(!r.refined_prompt.includes("dev-box"), "hostname must be redacted");
+  assert(!r.refined_prompt.includes("555-234-5678"), "device number must be redacted");
+  assert(r.refined_prompt.includes("[REDACTED_DEVICE]"), "device placeholder used");
+  assert(r.redactions.includes("secret") && r.redactions.includes("device"), "redactions recorded");
   assertHardWall(buildWorkerRequest({ refined: r }), text);
+
+  const postLeak = runPostChecklist({
+    refinedPrompt: r.refined_prompt,
+    workerResult: { status: "ok", output: "Server responded from 10.20.30.40 successfully." },
+  });
+  assert(postLeak.checks.no_pii_secret_leak === false, "post checklist blocks device IP leak");
 }
 
 const stubbed = await invokeWorker(

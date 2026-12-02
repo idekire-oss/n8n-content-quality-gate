@@ -15,7 +15,7 @@ import {
  */
 
 const EMAIL_GLOBAL = new RegExp(PII.email.source, "gi");
-const PHONE_GLOBAL = new RegExp(PII.phone.source, "g");
+const DEVICE_GLOBAL = new RegExp(PII.device.source, "gi");
 const CARD_GLOBAL = new RegExp(PII.card.source, "g");
 
 function redact(text) {
@@ -34,9 +34,9 @@ function redact(text) {
     redactions.push("card");
     return "[REDACTED_CARD]";
   });
-  out = out.replace(PHONE_GLOBAL, () => {
-    redactions.push("phone");
-    return "[REDACTED_PHONE]";
+  out = out.replace(DEVICE_GLOBAL, () => {
+    redactions.push("device");
+    return "[REDACTED_DEVICE]";
   });
 
   return { text: out, redactions: [...new Set(redactions)] };
@@ -150,6 +150,9 @@ export function assertHardWall(workerRequest, rawText = "") {
   }
   if (SECRETish.test(blob)) {
     throw new Error("hard_wall_violation: secret leaked to worker request");
+  }
+  if (PII.device.test(normalizeForScan(workerRequest.refined_prompt))) {
+    throw new Error("hard_wall_violation: device detail leaked to worker request");
   }
   void rawText;
 }
