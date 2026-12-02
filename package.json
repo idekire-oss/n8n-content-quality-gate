@@ -1,5 +1,5 @@
 {
-  "name": "prompt-refiner",
+  "name": "adk-prompt-refiner",
   "private": true,
   "type": "module",
   "bin": {

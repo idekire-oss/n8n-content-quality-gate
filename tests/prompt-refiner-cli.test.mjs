@@ -105,7 +105,7 @@ try {
   });
   assert(aborted.status === "aborted", "abort stops the run");
 
-  console.log("PROMPT REFINER TESTS PASSED");
+  console.log("ADK PROMPT REFINER TESTS PASSED");
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

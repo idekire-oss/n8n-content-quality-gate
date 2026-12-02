@@ -7,7 +7,7 @@ import { ensureGoalsFile, computeProgress, formatStatusLine, relativeGoalsPath }
 import { runPromptRefinerPrompt } from "./pipeline.mjs";
 
 function usage() {
-  console.log(`Prompt Refiner — checks text before it is sent
+  console.log(`ADK Prompt Refiner — checks text before it is sent
 
   prompt-refiner init [--goals ROADMAP.md|goals.yaml|github]
   prompt-refiner status

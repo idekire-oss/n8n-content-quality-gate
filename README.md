@@ -1,4 +1,4 @@
-# Prompt Refiner
+# ADK Prompt Refiner
 
 Checks your text before it is sent.
 

@@ -213,9 +213,9 @@ for (const target of targets) {
 }
 
 if (!bound.length) {
-  console.error("Failed to start prompt-refiner server:", firstErr?.message || firstErr);
+  console.error("Failed to start ADK Prompt Refiner server:", firstErr?.message || firstErr);
   process.exit(1);
 }
 
 const displayHost = normalizedBindHost.includes(":") ? `[${normalizedBindHost}]` : normalizedBindHost;
-console.log(`prompt-refiner listening on http://${displayHost}:${port}`);
+console.log(`ADK Prompt Refiner listening on http://${displayHost}:${port}`);

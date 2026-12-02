@@ -18,7 +18,7 @@ function node(partial) {
 }
 
 const workflow = {
-  name: "Prompt Refiner",
+  name: "ADK Prompt Refiner",
   nodes: [
     node({
       id: "sticky-start",
@@ -28,7 +28,7 @@ const workflow = {
       position: [-240, 40],
       parameters: {
         content:
-          "## Prompt Refiner\nChecks text before it is sent.\n\nPOST `/webhook/secure-prompt-gate`\nNeeds a sign-in header.\nLocal server: `http://<GATE_HOST>:<GATE_PORT>/v1/gate`\nUI listens on loopback only.\nSet `GATE_AUTH_TOKEN` in the environment.",
+          "## ADK Prompt Refiner\nChecks text before it is sent.\n\nPOST `/webhook/secure-prompt-gate`\nNeeds a sign-in header.\nLocal server: `http://<GATE_HOST>:<GATE_PORT>/v1/gate`\nUI listens on loopback only.\nSet `GATE_AUTH_TOKEN` in the environment.",
         height: 280,
         width: 320,
         color: 5,

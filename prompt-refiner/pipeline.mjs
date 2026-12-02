@@ -184,7 +184,7 @@ function runInitialPhase({ root, text, channel, source }) {
 }
 
 /**
- * Full Prompt Refiner run for CLI and local surfaces.
+ * Full ADK Prompt Refiner run for CLI and local surfaces.
  */
 export async function runPromptRefinerPrompt({
   root,
