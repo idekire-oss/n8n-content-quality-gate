@@ -207,21 +207,40 @@ assert(
   });
   assert(postLeak.checks.no_pii_secret_leak === false, "post checklist blocks device IP leak");
 
-  // Real IPv6 redacted, but ordinary times (12:30:45) must NOT be treated as device PII
+  // Real IPv6 (full, compressed, trailing ::, IPv4-mapped) redacted completely;
+  // ordinary times (12:30:45) and non-hex :: tokens (std::vector) must NOT be redacted.
+  const ipv6Text =
+    "Check hosts fe80::1ff:fe23:4567:890a, 2001:0db8:85a3:0000:0000:8a2e:0370:7334, " +
+    "2001:db8::, fe80::, ::ffff:192.168.1.1, 64:ff9b::192.0.2.33, " +
+    "2001:db8:0:0:0:ffff:192.0.2.1, ::1, and fe80::1%eth0";
   const ipv6Refined = refinePrompt({
-    text: "Check host fe80::1ff:fe23:4567:890a and 2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+    text: ipv6Text,
     channel: "support",
     source: "t",
   });
-  assert(!ipv6Refined.refined_prompt.includes("fe80::"), "compressed ipv6 redacted");
-  assert(!ipv6Refined.refined_prompt.includes("2001:0db8"), "full ipv6 redacted");
+  for (const leaked of [
+    "fe80::",
+    "2001:0db8",
+    "2001:db8::",
+    "::ffff",
+    ".168.1.1",
+    "64:ff9b",
+    ".0.2.33",
+    ".0.2.1",
+    "::1",
+    "eth0",
+  ]) {
+    assert(!ipv6Refined.refined_prompt.includes(leaked), `ipv6 fragment leaked: ${leaked}`);
+  }
+  assertHardWall(buildWorkerRequest({ refined: ipv6Refined }), ipv6Text);
 
   const timeRefined = refinePrompt({
-    text: "Schedule the daily sync at 12:30:45 and finish by 13:15:00 please",
+    text: "Schedule the daily sync at 12:30:45 using std::vector and finish by 13:15:00 please",
     channel: "web",
     source: "t",
   });
   assert(timeRefined.refined_prompt.includes("12:30:45"), "ordinary time must not be redacted");
+  assert(timeRefined.refined_prompt.includes("std::vector"), "cpp scope token must not be redacted");
   assert(!timeRefined.redactions.includes("device"), "ordinary time not flagged as device");
   const timePost = runPostChecklist({
     refinedPrompt: timeRefined.refined_prompt,
