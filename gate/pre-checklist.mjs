@@ -56,19 +56,20 @@ const SECRETish_GLOBAL = new RegExp(`(?:${SECRET_SOURCE})`, "gi");
 const IPV4_PART =
   "(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)";
 const HEXTET = "[0-9a-f]{1,4}";
-const IPV6_ZONE = "(?:%[a-z0-9._-]+)?";
-const IPV6_END = "(?![a-z0-9.]|:[0-9a-f:])";
+const IPV6_ZONE = "(?:%[a-z0-9_-]+(?:\\.[a-z0-9_-]+)*)?";
+const IPV4_MAPPED_END = "(?![a-z0-9]|\\.\\d)";
+const IPV6_END = "(?![a-z0-9]|\\.\\d|:[0-9a-f:])";
 
 const DEVICE_SOURCE = [
   // IPv4-embedded / IPv4-mapped IPv6 must precede plain IPv6 and plain IPv4 so no octets remain
-  `(?<![a-z0-9:])(?:${HEXTET}:){6}${IPV4_PART}${IPV6_ZONE}(?![a-z0-9.])`,
-  `(?<![a-z0-9:])(?:${HEXTET}:){1,5}:(?:${HEXTET}:){0,4}${IPV4_PART}${IPV6_ZONE}(?![a-z0-9.])`,
-  `(?<![a-z0-9:])::(?:${HEXTET}:){0,5}${IPV4_PART}${IPV6_ZONE}(?![a-z0-9.])`,
+  `(?<![a-z0-9:])(?:${HEXTET}:){6}${IPV4_PART}${IPV6_ZONE}${IPV4_MAPPED_END}`,
+  `(?<![a-z0-9:])(?:${HEXTET}:){1,5}:(?:${HEXTET}:){0,4}${IPV4_PART}${IPV6_ZONE}${IPV4_MAPPED_END}`,
+  `(?<![a-z0-9:])::(?:${HEXTET}:){0,5}${IPV4_PART}${IPV6_ZONE}${IPV4_MAPPED_END}`,
   // Standard full and compressed IPv6 (including trailing "::" such as 2001:db8:: and fe80::)
   `(?<![a-z0-9:])(?:${HEXTET}:){7}${HEXTET}${IPV6_ZONE}${IPV6_END}`,
   `(?<![a-z0-9:])(?:${HEXTET}:){1,7}:(?:${HEXTET}:){0,6}${HEXTET}${IPV6_ZONE}${IPV6_END}`,
   `(?<![a-z0-9:])::(?:${HEXTET}:){0,6}${HEXTET}${IPV6_ZONE}${IPV6_END}`,
-  `(?<![a-z0-9:])(?:${HEXTET}:){1,7}:${IPV6_ZONE}(?![a-z0-9.:])`,
+  `(?<![a-z0-9:])(?:${HEXTET}:){1,7}:${IPV6_ZONE}(?![a-z0-9:]|\\.\\d)`,
   // Plain IPv4
   `\\b${IPV4_PART}\\b`,
   "\\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\\b",

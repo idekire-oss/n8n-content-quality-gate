@@ -210,9 +210,9 @@ assert(
   // Real IPv6 (full, compressed, trailing ::, IPv4-mapped) redacted completely;
   // ordinary times (12:30:45) and non-hex :: tokens (std::vector) must NOT be redacted.
   const ipv6Text =
-    "Check hosts fe80::1ff:fe23:4567:890a, 2001:0db8:85a3:0000:0000:8a2e:0370:7334, " +
-    "2001:db8::, fe80::, ::ffff:192.168.1.1, 64:ff9b::192.0.2.33, " +
-    "2001:db8:0:0:0:ffff:192.0.2.1, ::1, and fe80::1%eth0";
+    "Check hosts fe80::1ff:fe23:4567:890a. Also 2001:0db8:85a3:0000:0000:8a2e:0370:7334. " +
+    "Prefix 2001:db8::. Link fe80::. Mapped ::ffff:192.168.1.1. Nat 64:ff9b::192.0.2.33. " +
+    "Full mapped 2001:db8:0:0:0:ffff:192.0.2.1. Loopback ::1. Zone fe80::1%eth0.";
   const ipv6Refined = refinePrompt({
     text: ipv6Text,
     channel: "support",
