@@ -16,9 +16,9 @@ $env:N8N_HOST = "localhost"
 $env:N8N_LISTEN_ADDRESS = "localhost"
 if (-not $env:GATE_HOST) { $env:GATE_HOST = "localhost" }
 $GateHostClean = $env:GATE_HOST.Trim().TrimStart("[").TrimEnd("]")
-$IsLoopback = ($GateHostClean -eq "localhost") -or ($GateHostClean -eq "::1") -or ($GateHostClean -match '^127\.(\d{1,3}\.){2}\d{1,3}$')
+$IsLoopback = ($GateHostClean -eq "localhost") -or ($GateHostClean -eq "::1") -or ($GateHostClean -eq "127.0.0.1")
 if (-not $IsLoopback -and $env:GATE_ALLOW_REMOTE -ne "1") {
-  Write-Error "Refusing non-loopback GATE_HOST ($($env:GATE_HOST)). Use localhost or ::1."
+  Write-Error "Refusing non-loopback GATE_HOST ($($env:GATE_HOST)). Use localhost, 127.0.0.1, or ::1."
   exit 1
 }
 $GateUrlHost = if ($GateHostClean.Contains(":")) { "[$GateHostClean]" } else { $GateHostClean }

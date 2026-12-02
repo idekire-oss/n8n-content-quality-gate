@@ -16,11 +16,12 @@ export function runPostChecklist({ refinedPrompt, workerResult, preFlags = [] })
         ? workerResult.text
         : "";
 
-  const hasRequired =
-    Boolean(refinedPrompt) &&
-    workerResult &&
-    typeof workerResult === "object" &&
-    output.length > 0;
+  const hasRequired = Boolean(
+    refinedPrompt &&
+      workerResult &&
+      typeof workerResult === "object" &&
+      output.length > 0,
+  );
 
   const schemaOk =
     typeof workerResult?.status === "string" &&
@@ -37,13 +38,13 @@ export function runPostChecklist({ refinedPrompt, workerResult, preFlags = [] })
   // Completeness: output not empty and not a trivial echo of "error"
   const complete =
     output.trim().length >= 8 &&
-    workerResult.status === "ok" &&
+    workerResult?.status === "ok" &&
     !/^\s*error\b/i.test(output);
 
-  // Fail if injection residue in output, or worker reported error.
+  // Fail if injection residue in output, or worker reported error / missing object.
   // preFlags inform audit; they do not auto-fail POST when ADK neutralized input.
   void preFlags;
-  const safetyOk = !injectionResidue && workerResult.status !== "error";
+  const safetyOk = Boolean(workerResult && typeof workerResult === "object") && !injectionResidue && workerResult.status !== "error";
 
   const checks = {
     required_fields: hasRequired,

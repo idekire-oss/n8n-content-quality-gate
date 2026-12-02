@@ -113,7 +113,9 @@ async function cmdPrompt(root, args) {
   console.log(
     `Result: ${result.status} · clarity ${result.score?.score ?? 0}/100 · ${saved}% shorter`,
   );
-  if (result.refined) console.log(`Ready text: ${result.refined}`);
+  if (result.refined && ["ready", "sent", "rejected_after_model"].includes(result.status)) {
+    console.log(`Ready text: ${result.refined}`);
+  }
   if (result.message) console.log(result.message);
   if (result.errors) console.log(`Blocked: ${result.errors.join("; ")}`);
   if (result.worker?.output) console.log(`Reply: ${result.worker.output}`);

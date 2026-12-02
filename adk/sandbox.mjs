@@ -98,6 +98,7 @@ export function refinePrompt({ text, channel, source, feedback = [] }) {
   return {
     sandbox: "prompt",
     refined_prompt,
+    sanitized_text: cleaned,
     redactions,
     policy_flags,
     raw_hash: rawHash,

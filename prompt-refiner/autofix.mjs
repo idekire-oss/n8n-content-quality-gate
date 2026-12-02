@@ -2,6 +2,8 @@
  * Simple local fixes when clarity checks fail.
  */
 
+import { TASK_VERB_RE } from "./score.mjs";
+
 export function autoFix({ original, refined, failed = [] }) {
   try {
     let text = refined || original || "";
@@ -15,7 +17,7 @@ export function autoFix({ original, refined, failed = [] }) {
     }
 
     if (failed.includes("has_verb_or_ask")) {
-      if (!/\b(?:please|write|summarize|draft|explain|list|fix|create|help)\b/i.test(text)) {
+      if (!TASK_VERB_RE.test(text)) {
         text = `Please help with this request: ${text}`.trim();
         applied.push("prepend_task_verb");
       }

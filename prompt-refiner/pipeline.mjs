@@ -468,7 +468,7 @@ export async function runPromptRefinerPrompt({
   return {
     runId,
     status,
-    refined: refine.refined,
+    refined: adk?.sanitized_text ?? refine.refined,
     score: scored,
     auto_fixes: trail,
     context,

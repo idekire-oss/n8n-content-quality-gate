@@ -98,13 +98,14 @@ export async function invokeWorker(workerRequest, opts = {}) {
       };
     }
     const data = await res.json();
+    const obj = data && typeof data === "object" ? data : {};
     return {
-      status: ["ok", "needs_repair", "error"].includes(data.status) ? data.status : "error",
-      output: typeof data.output === "string" ? data.output : "",
-      steps: Array.isArray(data.steps) ? data.steps : [],
+      status: ["ok", "needs_repair", "error"].includes(obj.status) ? obj.status : "error",
+      output: typeof obj.output === "string" ? obj.output : "",
+      steps: Array.isArray(obj.steps) ? obj.steps : [],
       token_estimate:
-        typeof data.token_estimate === "number"
-          ? data.token_estimate
+        typeof obj.token_estimate === "number"
+          ? obj.token_estimate
           : Math.ceil(JSON.stringify(workerRequest).length / 4),
     };
   } catch (err) {

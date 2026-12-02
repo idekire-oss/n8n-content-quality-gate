@@ -149,7 +149,8 @@ async function handleRequest(req, res) {
       // continue — client still gets a response
     }
 
-    if (signature && result.audit?.subject) {
+    const authenticatedSubject = result.audit?.subject || result.audit?.auth?.subject;
+    if (signature && authenticatedSubject) {
       recordSignature(signature, Date.now());
     }
 

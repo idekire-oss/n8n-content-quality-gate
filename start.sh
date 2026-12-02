@@ -19,9 +19,9 @@ export N8N_LISTEN_ADDRESS=localhost
 GATE_HOST="${GATE_HOST:-localhost}"
 GATE_HOST_CLEAN="${GATE_HOST#[}"
 GATE_HOST_CLEAN="${GATE_HOST_CLEAN%]}"
-if [[ "$GATE_HOST_CLEAN" != "localhost" && "$GATE_HOST_CLEAN" != "::1" && ! "$GATE_HOST_CLEAN" =~ ^127\.([0-9]{1,3}\.){2}[0-9]{1,3}$ ]]; then
+if [[ "$GATE_HOST_CLEAN" != "localhost" && "$GATE_HOST_CLEAN" != "::1" && "$GATE_HOST_CLEAN" != "127.0.0.1" ]]; then
   if [[ "${GATE_ALLOW_REMOTE:-}" != "1" ]]; then
-    echo "Refusing non-loopback GATE_HOST ($GATE_HOST). Use localhost or ::1."
+    echo "Refusing non-loopback GATE_HOST ($GATE_HOST). Use localhost, 127.0.0.1, or ::1."
     exit 1
   fi
 fi
