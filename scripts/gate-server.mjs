@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createServer } from "node:http";
+import { lookup } from "node:dns/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,7 +96,7 @@ function recordSignature(signature, nowMs) {
   seenSignatures.set(signature, nowMs + REPLAY_WINDOW_MS);
 }
 
-const server = createServer(async (req, res) => {
+async function handleRequest(req, res) {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, SECURITY_HEADERS);
     res.end(JSON.stringify({ ok: true }));
@@ -170,11 +171,51 @@ const server = createServer(async (req, res) => {
     res.writeHead(500, SECURITY_HEADERS);
     res.end(JSON.stringify({ status: "error", error: "internal" }));
   }
-});
+}
 
-server.headersTimeout = 10_000;
-server.requestTimeout = 30_000;
+function listenOn(host) {
+  return new Promise((resolve, reject) => {
+    const srv = createServer(handleRequest);
+    srv.headersTimeout = 10_000;
+    srv.requestTimeout = 30_000;
+    srv.once("error", reject);
+    srv.listen(port, host, () => {
+      srv.removeListener("error", reject);
+      resolve(srv);
+    });
+  });
+}
 
-server.listen(port, bindHost, () => {
-  console.log(`tersegate listening on http://${bindHost}:${port}`);
-});
+async function resolveBindTargets() {
+  if (normalizedBindHost !== "localhost") {
+    return [normalizedBindHost];
+  }
+  try {
+    const entries = await lookup("localhost", { all: true });
+    const addrs = [...new Set(entries.map((e) => e.address).filter((a) => LOOPBACK.has(a)))];
+    if (addrs.length) return addrs;
+  } catch {
+    // fall back to localhost
+  }
+  return ["localhost"];
+}
+
+const targets = await resolveBindTargets();
+const bound = [];
+let firstErr = null;
+for (const target of targets) {
+  try {
+    await listenOn(target);
+    bound.push(target);
+  } catch (err) {
+    if (!firstErr) firstErr = err;
+  }
+}
+
+if (!bound.length) {
+  console.error("Failed to start tersegate server:", firstErr?.message || firstErr);
+  process.exit(1);
+}
+
+const displayHost = normalizedBindHost.includes(":") ? `[${normalizedBindHost}]` : normalizedBindHost;
+console.log(`tersegate listening on http://${displayHost}:${port}`);

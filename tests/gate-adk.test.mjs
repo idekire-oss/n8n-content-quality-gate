@@ -206,6 +206,28 @@ assert(
     workerResult: { status: "ok", output: "Server responded from 10.20.30.40 successfully." },
   });
   assert(postLeak.checks.no_pii_secret_leak === false, "post checklist blocks device IP leak");
+
+  // Real IPv6 redacted, but ordinary times (12:30:45) must NOT be treated as device PII
+  const ipv6Refined = refinePrompt({
+    text: "Check host fe80::1ff:fe23:4567:890a and 2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+    channel: "support",
+    source: "t",
+  });
+  assert(!ipv6Refined.refined_prompt.includes("fe80::"), "compressed ipv6 redacted");
+  assert(!ipv6Refined.refined_prompt.includes("2001:0db8"), "full ipv6 redacted");
+
+  const timeRefined = refinePrompt({
+    text: "Schedule the daily sync at 12:30:45 and finish by 13:15:00 please",
+    channel: "web",
+    source: "t",
+  });
+  assert(timeRefined.refined_prompt.includes("12:30:45"), "ordinary time must not be redacted");
+  assert(!timeRefined.redactions.includes("device"), "ordinary time not flagged as device");
+  const timePost = runPostChecklist({
+    refinedPrompt: timeRefined.refined_prompt,
+    workerResult: { status: "ok", output: "Meeting scheduled for 12:30:45 as requested." },
+  });
+  assert(timePost.checks.no_pii_secret_leak === true, "ordinary time passes post checklist");
 }
 
 const stubbed = await invokeWorker(

@@ -187,7 +187,8 @@ try {
             {
               id: "cfg-gate",
               name: "gateUrl",
-              value: "={{ 'http://' + ($env.GATE_HOST || 'localhost') + ':' + ($env.GATE_PORT || '8787') + '/v1/gate' }}",
+              value:
+                "={{ 'http://' + ((($env.GATE_HOST || 'localhost').includes(':') && !($env.GATE_HOST || '').startsWith('[')) ? '[' + $env.GATE_HOST + ']' : ($env.GATE_HOST || 'localhost')) + ':' + ($env.GATE_PORT || '8787') + '/v1/gate' }}",
               type: "string",
             },
             {
