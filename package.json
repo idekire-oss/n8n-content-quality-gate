@@ -6,7 +6,8 @@
     "prompt-refiner": "./bin/prompt-refiner"
   },
   "scripts": {
-    "test": "node tests/gate-adk.test.mjs && node tests/prompt-refiner-cli.test.mjs",
+    "test": "node tests/gate-adk.test.mjs && node tests/prompt-refiner-cli.test.mjs && node tests/e2e-audit.test.mjs",
+    "test:e2e": "node tests/e2e-audit.test.mjs",
     "smoke": "node scripts/smoke-test.mjs",
     "eval": "node evals/run-evals.mjs",
     "build:workflow": "node scripts/build-workflow.mjs",
