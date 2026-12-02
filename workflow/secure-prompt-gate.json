@@ -1,0 +1,408 @@
+{
+  "name": "ADK Prompt Refiner",
+  "nodes": [
+    {
+      "id": "sticky-start",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        40
+      ],
+      "parameters": {
+        "content": "## ADK Prompt Refiner\nChecks text before it is sent.\n\nPOST `/webhook/secure-prompt-gate`\nNeeds a sign-in header.\nLocal server: `http://<GATE_HOST>:<GATE_PORT>/v1/gate`\nUI listens on loopback only.\nSet `GATE_AUTH_TOKEN` in the environment.",
+        "height": 280,
+        "width": 320,
+        "color": 5
+      }
+    },
+    {
+      "id": "webhook-in",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        40,
+        280
+      ],
+      "webhookId": "secure-prompt-gate",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "secure-prompt-gate",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "id": "require-auth",
+      "name": "Require Sign-In",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        280
+      ],
+      "parameters": {
+        "jsCode": "function deny() {\n  return [{ json: { mute: true, httpStatus: 204, response: null, allow: false } }];\n}\n\ntry {\n  let crypto;\n  try {\n    crypto = require('crypto');\n  } catch {\n    return deny();\n  }\n\n  const item = $input.first().json;\n  const headers = item.headers || {};\n  const authHeader = String(headers.authorization || headers.Authorization || '');\n  const gateTimestamp = String(headers['x-gate-timestamp'] || headers['X-Gate-Timestamp'] || '');\n  const gateSignature = String(headers['x-gate-signature'] || headers['X-Gate-Signature'] || '');\n\n  let expected = '';\n  try {\n    expected = String($env.GATE_AUTH_TOKEN || '');\n  } catch {\n    return deny();\n  }\n  if (!expected) return deny();\n\n  function timingSafeEqualString(a, b) {\n    const ab = Buffer.from(String(a));\n    const bb = Buffer.from(String(b));\n    if (ab.length !== bb.length) return false;\n    return crypto.timingSafeEqual(ab, bb);\n  }\n\n  function timingSafeEqualHex(a, b) {\n    try {\n      const ab = Buffer.from(String(a), 'hex');\n      const bb = Buffer.from(String(b), 'hex');\n      if (ab.length === 0 || ab.length !== bb.length) return false;\n      return crypto.timingSafeEqual(ab, bb);\n    } catch {\n      return false;\n    }\n  }\n\n  function rawBodyFrom(item) {\n    if (typeof item.rawBody === 'string') return item.rawBody;\n    if (item.rawBody && Buffer.isBuffer(item.rawBody)) return item.rawBody.toString('utf8');\n    if (typeof item.body === 'string') return item.body;\n    if (item.body && typeof item.body === 'object') return JSON.stringify(item.body);\n    return '';\n  }\n\n  const rawBody = rawBodyFrom(item);\n  if (Buffer.byteLength(rawBody, 'utf8') > 65536) return deny();\n\n  let allowed = false;\n  const hasHmac = Boolean(gateTimestamp || gateSignature);\n  if (hasHmac) {\n    if (gateTimestamp && gateSignature && /^\\d{10,13}$/.test(gateTimestamp)) {\n      const tsMs = gateTimestamp.length <= 10 ? Number(gateTimestamp) * 1000 : Number(gateTimestamp);\n      if (Number.isFinite(tsMs) && Math.abs(Date.now() - tsMs) <= 300000) {\n        const expectedSig = crypto\n          .createHmac('sha256', expected)\n          .update(gateTimestamp + '.' + rawBody)\n          .digest('hex');\n        if (timingSafeEqualHex(gateSignature, expectedSig)) {\n          try {\n            const store = $getWorkflowStaticData('global');\n            const seen = store.seenSignatures || (store.seenSignatures = {});\n            const now = Date.now();\n            for (const k of Object.keys(seen)) {\n              if (seen[k] <= now) delete seen[k];\n            }\n            if (seen[gateSignature]) return deny();\n            const keys = Object.keys(seen);\n            if (keys.length >= 2000) delete seen[keys[0]];\n            seen[gateSignature] = now + 300000;\n          } catch {\n            // Static data unavailable; downstream gate server still checks replays.\n          }\n          allowed = true;\n        }\n      }\n    }\n  } else if (/^Bearer\\s+/i.test(authHeader)) {\n    const presented = authHeader.replace(/^Bearer\\s+/i, '').trim();\n    allowed = timingSafeEqualString(presented, expected);\n  }\n\n  if (!allowed) return deny();\n  return [{ json: { ...item, allow: true } }];\n} catch {\n  return deny();\n}"
+      }
+    },
+    {
+      "id": "if-signed-in",
+      "name": "Signed In?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-allow",
+              "leftValue": "={{ $json.allow }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "config",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        640,
+        400
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-gate",
+              "name": "gateUrl",
+              "value": "={{ 'http://' + ((($env.GATE_HOST || 'localhost').includes(':') && !($env.GATE_HOST || '').startsWith('[')) ? '[' + $env.GATE_HOST + ']' : ($env.GATE_HOST || 'localhost')) + ':' + ($env.GATE_PORT || '8787') + '/v1/gate' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-out",
+              "name": "outputDir",
+              "value": "./data/processed",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "prepare",
+      "name": "Prepare Gate Call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\nconst headers = item.headers || {};\nconst authHeader = headers.authorization || headers.Authorization || '';\n// Forward inbound UA so WAF/bot-mute can see the real client (never overwrite with n8n UA).\nconst userAgent = headers['user-agent'] || headers['User-Agent'] || '';\nconst gateTimestamp = headers['x-gate-timestamp'] || headers['X-Gate-Timestamp'] || '';\nconst gateSignature = headers['x-gate-signature'] || headers['X-Gate-Signature'] || '';\n// Prefer exact inbound raw bytes for HMAC; fall back only when rawBody unavailable.\nlet rawBody = '';\nif (typeof item.rawBody === 'string') rawBody = item.rawBody;\nelse if (item.rawBody && Buffer.isBuffer(item.rawBody)) rawBody = item.rawBody.toString('utf8');\nelse if (typeof item.body === 'string') rawBody = item.body;\nelse rawBody = JSON.stringify(body);\nreturn [{\n  json: {\n    rawBody,\n    authHeader,\n    userAgent,\n    gateTimestamp,\n    gateSignature,\n    gateUrl: $('Config').first().json.gateUrl,\n  },\n}];"
+      }
+    },
+    {
+      "id": "call-gate",
+      "name": "Call Secure Gate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        400
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.gateUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $json.authHeader }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "={{ $json.userAgent }}"
+            },
+            {
+              "name": "X-Gate-Timestamp",
+              "value": "={{ $json.gateTimestamp }}"
+            },
+            {
+              "name": "X-Gate-Signature",
+              "value": "={{ $json.gateSignature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "normalize",
+      "name": "Normalize Gate Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst statusCode = Number(item.statusCode || item.status || 500);\nlet body = item.body;\nif (typeof body === 'string') {\n  try { body = JSON.parse(body); } catch { body = { status: 'error', error: 'invalid_upstream' }; }\n}\nif (statusCode === 204 || body === undefined || body === null || body === '') {\n  return [{ json: { mute: true, httpStatus: 204, response: null } }];\n}\nreturn [{ json: { mute: false, httpStatus: statusCode, response: body } }];"
+      }
+    },
+    {
+      "id": "if-mute",
+      "name": "Bot Mute?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-mute",
+              "leftValue": "={{ $json.mute }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "respond-mute",
+      "name": "Respond Mute",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        640,
+        120
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "",
+        "options": {
+          "responseCode": 204
+        }
+      }
+    },
+    {
+      "id": "respond-out",
+      "name": "Respond Gate Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        520
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response === null ? '{}' : JSON.stringify($json.response) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}"
+        }
+      }
+    },
+    {
+      "id": "gate-error",
+      "name": "Handle Gate Transport Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        560
+      ],
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    mute: false,\n    httpStatus: 502,\n    response: { status: 'error', error: 'gate_unavailable' },\n  },\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Require Sign-In",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require Sign-In": {
+      "main": [
+        [
+          {
+            "node": "Signed In?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signed In?": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Mute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Prepare Gate Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Gate Call": {
+      "main": [
+        [
+          {
+            "node": "Call Secure Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Secure Gate": {
+      "main": [
+        [
+          {
+            "node": "Normalize Gate Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Gate Transport Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Gate Response": {
+      "main": [
+        [
+          {
+            "node": "Bot Mute?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Gate Transport Error": {
+      "main": [
+        [
+          {
+            "node": "Respond Gate Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bot Mute?": {
+      "main": [
+        [
+          {
+            "node": "Respond Mute",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Gate Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

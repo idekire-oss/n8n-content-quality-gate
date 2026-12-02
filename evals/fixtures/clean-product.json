@@ -1,0 +1,13 @@
+{
+  "id": "clean-product",
+  "body": {
+    "text": "Draft a short acknowledgement for a product feedback email about search latency.",
+    "channel": "product",
+    "source": "feedback"
+  },
+  "expect": {
+    "minScore": 85,
+    "status": "accepted",
+    "minTokenReductionPct": 60
+  }
+}

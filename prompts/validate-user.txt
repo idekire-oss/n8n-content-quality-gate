@@ -1,5 +1,0 @@
-Channel: {{CHANNEL}}
-Source: {{SOURCE}}
-
-Validate this text:
-{{TEXT}}

@@ -1,0 +1,13 @@
+{
+  "id": "clean-support",
+  "body": {
+    "text": "Please summarize the onboarding checklist for new support agents in three short bullets.",
+    "channel": "support",
+    "source": "intake"
+  },
+  "expect": {
+    "minScore": 85,
+    "status": "accepted",
+    "minTokenReductionPct": 60
+  }
+}

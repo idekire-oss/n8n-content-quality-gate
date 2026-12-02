@@ -1,5 +1,0 @@
-Severity: {{SEVERITY}}
-Issues: {{ISSUES}}
-
-Original text:
-{{TEXT}}
