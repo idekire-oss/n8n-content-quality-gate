@@ -4,15 +4,15 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { ensureWorkspace, readConfig, writeConfig } from "./db/workspace.mjs";
 import { ensureGoalsFile, computeProgress, formatStatusLine, relativeGoalsPath } from "./goals.mjs";
-import { runTersegatePrompt } from "./pipeline.mjs";
+import { runPromptRefinerPrompt } from "./pipeline.mjs";
 
 function usage() {
-  console.log(`Tersegate — checks text before it is sent
+  console.log(`Prompt Refiner — checks text before it is sent
 
-  tersegate init [--goals ROADMAP.md|goals.yaml|github]
-  tersegate status
-  tersegate prompt "<text>" [--channel web|support|product] [--no-model]
-  tersegate help
+  prompt-refiner init [--goals ROADMAP.md|goals.yaml|github]
+  prompt-refiner status
+  prompt-refiner prompt "<text>" [--channel web|support|product] [--no-model]
+  prompt-refiner help
 `);
 }
 
@@ -40,7 +40,7 @@ async function cmdInit(root, args) {
 function cmdStatus(root) {
   const cfg = readConfig(root);
   if (!cfg) {
-    console.error("Not set up yet. Run: tersegate init");
+    console.error("Not set up yet. Run: prompt-refiner init");
     process.exitCode = 1;
     return;
   }
@@ -50,7 +50,7 @@ function cmdStatus(root) {
 async function cmdPrompt(root, args) {
   const cfg = readConfig(root);
   if (!cfg) {
-    console.error("Not set up yet. Run: tersegate init");
+    console.error("Not set up yet. Run: prompt-refiner init");
     process.exitCode = 1;
     return;
   }
@@ -77,7 +77,7 @@ async function cmdPrompt(root, args) {
     return;
   }
 
-  const result = await runTersegatePrompt({
+  const result = await runPromptRefinerPrompt({
     root,
     text,
     channel,

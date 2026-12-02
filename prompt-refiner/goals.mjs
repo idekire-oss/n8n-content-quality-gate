@@ -7,7 +7,7 @@ import { join, resolve, relative, sep } from "node:path";
 
 export function defaultGoalsPath(root, kind = "ROADMAP.md") {
   if (kind === "goals.yaml") return join(root, "goals.yaml");
-  if (kind === "github") return join(root, ".tersegate", "github-issues.cache.json");
+  if (kind === "github") return join(root, ".prompt-refiner", "github-issues.cache.json");
   return join(root, "ROADMAP.md");
 }
 
@@ -103,5 +103,5 @@ export function computeProgress(root, cfg) {
 }
 
 export function formatStatusLine(progress) {
-  return `tersegate  ${progress.percent}%  (${progress.done}/${progress.total} · ${progress.source})`;
+  return `prompt-refiner  ${progress.percent}%  (${progress.done}/${progress.total} · ${progress.source})`;
 }

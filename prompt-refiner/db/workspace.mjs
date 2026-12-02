@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
 export function workspacePaths(root) {
-  const dir = join(root, ".tersegate");
+  const dir = join(root, ".prompt-refiner");
   return {
     dir,
     config: join(dir, "config.json"),

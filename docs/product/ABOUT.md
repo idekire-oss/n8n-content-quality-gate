@@ -1,4 +1,4 @@
-# Tersegate
+# Prompt Refiner
 
 Free tool that checks text before it is sent.
 

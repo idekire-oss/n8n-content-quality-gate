@@ -7,17 +7,17 @@
 3. Run:
 
 ```bash
-node bin/tersegate init
-node bin/tersegate status
-node bin/tersegate prompt "Draft a short update." --no-model
+node bin/prompt-refiner init
+node bin/prompt-refiner status
+node bin/prompt-refiner prompt "Draft a short update." --no-model
 ```
 
 Progress list options:
 
 ```bash
-node bin/tersegate init --goals ROADMAP.md
-node bin/tersegate init --goals goals.yaml
-node bin/tersegate init --goals github
+node bin/prompt-refiner init --goals ROADMAP.md
+node bin/prompt-refiner init --goals goals.yaml
+node bin/prompt-refiner init --goals github
 ```
 
 ## Optional local server

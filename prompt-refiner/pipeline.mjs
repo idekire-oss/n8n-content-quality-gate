@@ -20,7 +20,7 @@ function statusLineFor(root) {
     const cfg = readConfig(root) || {};
     return formatStatusLine(computeProgress(root, cfg));
   } catch {
-    return "tersegate  0%  (0/0 · unknown)";
+    return "prompt-refiner  0%  (0/0 · unknown)";
   }
 }
 
@@ -184,9 +184,9 @@ function runInitialPhase({ root, text, channel, source }) {
 }
 
 /**
- * Full Tersegate run for CLI and local surfaces.
+ * Full Prompt Refiner run for CLI and local surfaces.
  */
-export async function runTersegatePrompt({
+export async function runPromptRefinerPrompt({
   root,
   text,
   channel = "web",

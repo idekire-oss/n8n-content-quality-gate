@@ -1,4 +1,4 @@
-# Tersegate
+# Prompt Refiner
 
 Checks your text before it is sent.
 
@@ -9,15 +9,15 @@ It ingests the request, reads local project context, shortens the text, checks c
 Needs [Node.js](https://nodejs.org) 20+.
 
 ```bash
-node bin/tersegate init
-node bin/tersegate status
-node bin/tersegate prompt "Write a short thank-you note."
+node bin/prompt-refiner init
+node bin/prompt-refiner status
+node bin/prompt-refiner prompt "Write a short thank-you note."
 ```
 
 Practice without sending:
 
 ```bash
-node bin/tersegate prompt "Write a short thank-you note." --no-model
+node bin/prompt-refiner prompt "Write a short thank-you note." --no-model
 ```
 
 ## Steps

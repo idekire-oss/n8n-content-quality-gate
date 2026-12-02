@@ -213,9 +213,9 @@ for (const target of targets) {
 }
 
 if (!bound.length) {
-  console.error("Failed to start tersegate server:", firstErr?.message || firstErr);
+  console.error("Failed to start prompt-refiner server:", firstErr?.message || firstErr);
   process.exit(1);
 }
 
 const displayHost = normalizedBindHost.includes(":") ? `[${normalizedBindHost}]` : normalizedBindHost;
-console.log(`tersegate listening on http://${displayHost}:${port}`);
+console.log(`prompt-refiner listening on http://${displayHost}:${port}`);

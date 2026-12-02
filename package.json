@@ -1,16 +1,16 @@
 {
-  "name": "tersegate",
+  "name": "prompt-refiner",
   "private": true,
   "type": "module",
   "bin": {
-    "tersegate": "./bin/tersegate"
+    "prompt-refiner": "./bin/prompt-refiner"
   },
   "scripts": {
-    "test": "node tests/gate-adk.test.mjs && node tests/tersegate-cli.test.mjs",
+    "test": "node tests/gate-adk.test.mjs && node tests/prompt-refiner-cli.test.mjs",
     "smoke": "node scripts/smoke-test.mjs",
     "eval": "node evals/run-evals.mjs",
     "build:workflow": "node scripts/build-workflow.mjs",
     "gate-server": "node -e \"if(!process.env.GATE_AUTH_TOKEN){console.error('Set GATE_AUTH_TOKEN');process.exit(1)}\" && node scripts/gate-server.mjs",
-    "tersegate": "node bin/tersegate"
+    "prompt-refiner": "node bin/prompt-refiner"
   }
 }
